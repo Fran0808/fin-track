@@ -85,8 +85,10 @@ it('groups sidebar navigation into Seguimiento and Gestión and steps months wit
   fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
   expect(onChange).toHaveBeenCalledWith(2027, 1);
 
-  fireEvent.click(screen.getByRole('button', { name: /Diciembre/i }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ir al mes actual' }));
   const now = new Date();
+  const nonCurrentYear = now.getFullYear() - 1;
+  periodView.rerender(<PeriodSelector year={nonCurrentYear} month={6} onChange={onChange} />);
+  fireEvent.click(screen.getByRole('button', { name: /Junio/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ir al mes actual' }));
   expect(onChange).toHaveBeenLastCalledWith(now.getFullYear(), now.getMonth() + 1);
 });
