@@ -6,6 +6,7 @@ COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui/ ./
 ARG VITE_ANDROID_APK_URL
+ARG VITE_ANDROID_APK_VERSION
 RUN npm run build
 
 # Stage 1: Build JAR artifact with Maven

@@ -21,6 +21,12 @@ function getAndroidDownloadUrl() {
   }
 }
 
+function getAndroidApkVersion() {
+  const raw = (import.meta.env.VITE_ANDROID_APK_VERSION ?? '').trim();
+  if (!raw) return null;
+  return raw.replace(/^v/i, '');
+}
+
 export function PairDeviceModal({ isOpen, onClose }: PairDeviceModalProps) {
   return isOpen ? <PairDeviceDialog onClose={onClose} /> : null;
 }
@@ -30,6 +36,8 @@ function PairDeviceDialog({ onClose }: Pick<PairDeviceModalProps, 'onClose'>) {
   const titleId = useId();
   const descriptionId = useId();
   const apkUrl = getAndroidDownloadUrl();
+  const apkVersion = getAndroidApkVersion();
+  const versionLabel = apkVersion ? `v${apkVersion}` : null;
   const { data, error, loading, refresh } = useQueryResource(
     loadPairingInfo, 'No pudimos obtener tu código de vinculación.',
   );
@@ -75,21 +83,32 @@ function PairDeviceDialog({ onClose }: Pick<PairDeviceModalProps, 'onClose'>) {
           <li className="flex items-start gap-3">
             <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-semibold text-brand">1</span>
             <section className="min-w-0 flex-1">
-              <h3 className="text-sm font-semibold leading-7">Instala FinTrack en tu Android</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold leading-7">Instala FinTrack en tu Android</h3>
+                {versionLabel && (
+                  <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
+                    APK {versionLabel}
+                  </span>
+                )}
+              </div>
               {apkUrl ? (
                 <>
-                  <p className="mt-0.5 text-sm leading-snug text-muted">Abre esta página en tu teléfono y descarga la app. Si ya la tienes, pasa al paso 2.</p>
+                  <p className="mt-0.5 text-sm leading-snug text-muted">
+                    Abre esta página en tu teléfono para descargar el APK{versionLabel ? ` (${versionLabel})` : ''} e instálalo. Si tu navegador pide permiso para instalar aplicaciones externas, acéptalo. Si ya tienes esta versión, pasa al paso 2.
+                  </p>
                   <a
                     href={apkUrl}
                     referrerPolicy="no-referrer"
                     className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 sm:w-auto"
                   >
                     <Download size={17} aria-hidden="true" />
-                    Descargar para Android
+                    {versionLabel ? `Descargar APK (${versionLabel})` : 'Descargar para Android'}
                   </a>
                 </>
               ) : (
-                <p className="mt-0.5 text-sm leading-snug text-muted">La descarga aún no está disponible aquí. Si ya tienes la app, pasa al paso 2.</p>
+                <p className="mt-0.5 text-sm leading-snug text-muted">
+                  La descarga directa no está configurada en este entorno.{versionLabel ? ` Versión actual del APK: ${versionLabel}.` : ''} Si ya tienes FinTrack instalado en tu teléfono, pasa al paso 2.
+                </p>
               )}
             </section>
           </li>
@@ -98,7 +117,7 @@ function PairDeviceDialog({ onClose }: Pick<PairDeviceModalProps, 'onClose'>) {
             <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-semibold text-brand">2</span>
             <section className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold leading-7">Escanea el código desde la app</h3>
-              <p className="mt-0.5 text-sm leading-snug text-muted">Abre FinTrack en tu teléfono, toca <strong className="font-semibold text-ink">Escanear QR</strong> y apunta la cámara a este código.</p>
+              <p className="mt-0.5 text-sm leading-snug text-muted">Abre FinTrack en tu teléfono, toca <strong className="font-semibold text-ink">Escanear QR</strong> y apunta la cámara a este código. Al escanearlo, tu cuenta quedará conectada automáticamente.</p>
               {loading ? (
                 <div role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-canvas p-3 text-sm text-muted">
                   <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />

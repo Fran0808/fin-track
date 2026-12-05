@@ -15,6 +15,7 @@ const pairing: DevicePairingInfo = {
 
 beforeEach(() => {
   vi.stubEnv('VITE_ANDROID_APK_URL', '');
+  vi.stubEnv('VITE_ANDROID_APK_VERSION', '');
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -31,12 +32,14 @@ function showPairing() {
   return render(<PairDeviceModal isOpen onClose={vi.fn()} />);
 }
 
-it('shows a configured Android download and starts with manual setup collapsed', async () => {
+it('shows a configured Android download with version and starts with manual setup collapsed', async () => {
   const apkUrl = 'https://downloads.example.test/fintrack.apk';
   vi.stubEnv('VITE_ANDROID_APK_URL', apkUrl);
+  vi.stubEnv('VITE_ANDROID_APK_VERSION', '1.9.0');
   showPairing();
 
-  expect(screen.getByRole('link', { name: 'Descargar para Android' })).toHaveProperty('href', apkUrl);
+  expect(screen.getByText('APK v1.9.0')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Descargar APK (v1.9.0)' })).toHaveProperty('href', apkUrl);
   await screen.findByText('Escanear QR');
   const disclosure = await screen.findByText('¿No puedes escanear el QR?');
   expect(disclosure.closest('details')).toHaveProperty('open', false);
@@ -46,10 +49,12 @@ it.each(['', 'http://downloads.example.test/fintrack.apk', 'javascript:alert(1)'
   'allows pairing without a download when the configured URL is %j',
   async apkUrl => {
     vi.stubEnv('VITE_ANDROID_APK_URL', apkUrl);
+    vi.stubEnv('VITE_ANDROID_APK_VERSION', '1.9.0');
     showPairing();
 
-    expect(screen.queryByRole('link', { name: 'Descargar para Android' })).toBeNull();
-    expect(screen.getByText(/La descarga aún no está disponible aquí/)).toBeDefined();
+    expect(screen.queryByRole('link', { name: /Descargar/ })).toBeNull();
+    expect(screen.getByText('APK v1.9.0')).toBeDefined();
+    expect(screen.getByText(/Versión actual del APK: v1\.9\.0/)).toBeDefined();
     expect(await screen.findByText('Código QR para vincular FinTrack')).toBeDefined();
   },
 );
