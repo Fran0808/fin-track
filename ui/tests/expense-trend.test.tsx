@@ -91,3 +91,16 @@ it('handles a single day and empty or zero-only periods', () => {
   view.rerender(<ExpenseTrendChart points={[{ day: 1, amount: 0, cumulativeAmount: 0 }]} monthLabel="enero de 2026" />);
   expect(screen.queryByRole('group', { name: /Gasto diario en/ })).toBeNull();
 });
+
+it('shows the daily average reference line and switches to Lun–Dom weekday pattern', () => {
+  render(<ExpenseTrendChart points={points} monthLabel="enero de 2026" year={2026} month={1} />);
+  expect(screen.getByTestId('daily-average-line')).toBeDefined();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Lun–Dom' }));
+  expect(screen.getByRole('button', { name: 'Lun–Dom' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('group', { name: /Gasto por día de la semana/ })).toBeDefined();
+  expect(screen.getAllByTestId('weekday-bar-fill').length).toBe(7);
+  // Jan 1, 2026 is Thursday (12.00) and Jan 3, 2026 is Saturday (5.00) -> Jueves is Mayor
+  expect(screen.getByText('Jueves')).toBeDefined();
+  expect(screen.getByText('Mayor')).toBeDefined();
+});

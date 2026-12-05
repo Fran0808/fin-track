@@ -29,37 +29,58 @@ const MONTH_INDEX: Record<string, number> = {
   diciembre: 11,
 };
 
-function getMonthTotalDays(monthLabel: string, maxPointDay: number): number {
+const WEEKDAYS = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+] as const;
+
+function resolveYearAndMonthIndex(monthLabel: string, explicitYear?: number, explicitMonth?: number): { year: number; monthIdx: number } {
+  if (explicitYear != null && explicitMonth != null) {
+    return { year: explicitYear, monthIdx: explicitMonth - 1 };
+  }
   const normalized = monthLabel.toLowerCase().trim();
   const yearMatch = normalized.match(/\b(20\d{2})\b/);
   const year = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
   for (const [name, monthIdx] of Object.entries(MONTH_INDEX)) {
     if (normalized.includes(name)) {
-      return new Date(year, monthIdx + 1, 0).getDate();
+      return { year, monthIdx };
     }
   }
-  return Math.max(maxPointDay, 30);
+  return { year, monthIdx: new Date().getMonth() };
+}
+
+function getMonthTotalDays(monthLabel: string, maxPointDay: number, explicitYear?: number, explicitMonth?: number): number {
+  const { year, monthIdx } = resolveYearAndMonthIndex(monthLabel, explicitYear, explicitMonth);
+  return Math.max(maxPointDay, new Date(year, monthIdx + 1, 0).getDate());
 }
 
 interface ExpenseTrendChartProps {
   points: DailyExpense[];
   monthLabel: string;
+  year?: number;
+  month?: number;
   onSelectDay?: (day: number) => void;
   onSelectWeekRange?: (startDay: number, endDay: number) => void;
 }
 
-export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWeekRange }: ExpenseTrendChartProps) {
+export function ExpenseTrendChart({ points, monthLabel, year, month, onSelectDay, onSelectWeekRange }: ExpenseTrendChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [mode, setMode] = useState<'daily' | 'weekly'>('daily');
-  const total = points.at(-1)?.cumulativeAmount ?? 0;
+  const [mode, setMode] = useState<'daily' | 'weekly' | 'weekday'>('daily');
+  const total = points.at(-1)?.cumulativeAmount ?? points.reduce((sum, p) => sum + p.amount, 0);
 
   if (points.length === 0 || total === 0) {
     return <p className="py-12 text-sm text-muted">Aún no hay gastos para mostrar en este período.</p>;
   }
 
   // Derive full-month weekly breakdown from calendar month length
+  const { year: resolvedYear, monthIdx: resolvedMonthIdx } = resolveYearAndMonthIndex(monthLabel, year, month);
   const maxRecordedDay = points.length > 0 ? Math.max(...points.map((p) => p.day)) : 30;
-  const totalDaysInMonth = getMonthTotalDays(monthLabel, maxRecordedDay);
+  const totalDaysInMonth = getMonthTotalDays(monthLabel, maxRecordedDay, year, month);
   const shortMonth = monthLabel.split(' ')[0]?.slice(0, 3).toLowerCase() ?? '';
 
   const rawWeeks = [
@@ -95,6 +116,33 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
   const bottom = 170;
 
   const maxDailyValue = Math.max(1, ...points.map((p) => p.amount));
+  const dailyAverage = points.length > 0 ? total / points.length : 0;
+  const showDailyAverageLine = points.length > 1 && dailyAverage > 0 && dailyAverage < maxDailyValue * 0.95;
+
+  // Derive Monday-to-Sunday pattern from recorded daily points
+  const weekdayBuckets = WEEKDAYS.map((name, idx) => ({
+    index: idx,
+    name,
+    amountCents: 0,
+    activeDays: 0,
+  }));
+  for (const p of points) {
+    const jsDay = new Date(resolvedYear, resolvedMonthIdx, p.day).getDay();
+    const mondayFirstIdx = (jsDay + 6) % 7;
+    const cents = Math.round(p.amount * 100);
+    weekdayBuckets[mondayFirstIdx].amountCents += cents;
+    if (cents > 0) weekdayBuckets[mondayFirstIdx].activeDays += 1;
+  }
+  const weekdays = weekdayBuckets.map((b) => {
+    const amount = b.amountCents / 100;
+    return {
+      ...b,
+      amount,
+      percentage: total > 0 ? (amount / total) * 100 : 0,
+    };
+  });
+  const maxWeekdayValue = Math.max(1, ...weekdays.map((w) => w.amount));
+  const weekdaysWithSpend = weekdays.filter((w) => w.amount > 0);
   const maxWeeklyValue = Math.max(1, ...weeks.map((w) => w.amount));
   const weeksWithSpend = weeks.filter((w) => w.amount > 0);
   const elapsedWeeks = weeks.filter((w) => w.startDay <= maxRecordedDay);
@@ -179,7 +227,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
       {/* Header bar */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+          <p className="text-xs font-medium text-muted">
             {mode === 'daily' ? 'Total del período' : 'Gasto mensual consolidado'}
           </p>
           <p className="font-display font-num mt-1 text-2xl font-semibold sm:text-3xl">
@@ -187,7 +235,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
           </p>
         </div>
         <div role="group" aria-label="Vista del gasto" className="inline-flex rounded-xl border border-line bg-canvas p-1">
-          {([['daily', 'Diario'], ['weekly', 'Semanal']] as const).map(([value, label]) => (
+          {([['daily', 'Diario'], ['weekly', 'Semanal'], ['weekday', 'Lun–Dom']] as const).map(([value, label]) => (
             <button
               type="button"
               key={value}
@@ -196,7 +244,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
                 setMode(value);
                 setActiveIndex(null);
               }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 mode === value ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink'
               }`}
             >
@@ -227,6 +275,31 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
           >
             <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="var(--color-line)" strokeWidth="1" />
             <line x1={left} y1={yDaily(maxDailyValue / 2)} x2={right} y2={yDaily(maxDailyValue / 2)} stroke="var(--color-line)" strokeDasharray="3 5" />
+            {showDailyAverageLine && (
+              <g pointerEvents="none">
+                <line
+                  data-testid="daily-average-line"
+                  x1={left}
+                  y1={yDaily(dailyAverage)}
+                  x2={right}
+                  y2={yDaily(dailyAverage)}
+                  stroke="var(--color-ink)"
+                  strokeOpacity="0.35"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+                <text
+                  x={right}
+                  y={Math.max(24, yDaily(dailyAverage) - 5)}
+                  textAnchor="end"
+                  fill="var(--color-muted)"
+                  fontSize="10"
+                  fontWeight="600"
+                >
+                  Prom. {formatCurrency(dailyAverage)}
+                </text>
+              </g>
+            )}
 
             {/* Daily Bars */}
             {points.map((point, index) => {
@@ -306,7 +379,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
             </div>
           )}
         </div>
-      ) : (
+      ) : mode === 'weekly' ? (
         /* Clean Weekly Horizontal Pacing Breakdown */
         <div>
           <div
@@ -316,7 +389,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
             onFocus={() => setActiveIndex(lastActiveWeekIndex)}
             onBlur={() => setActiveIndex(null)}
             onKeyDown={handleWeeklyKeyDown}
-            className="divide-y divide-line/60 focus-visible:outline-none"
+            className="divide-y divide-line/60 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             {weeks.map((week, index) => {
               const hasSpend = week.amount > 0;
@@ -371,7 +444,7 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-canvas">
                       <div
                         data-testid="weekly-bar-fill"
-                        className="h-full rounded-full bg-brand transition-all duration-300"
+                        className="h-full rounded-full bg-brand transition-[width,opacity] duration-300"
                         style={{
                           width: `${fillPct}%`,
                           opacity: isSelected ? 1 : 0.85,
@@ -433,6 +506,72 @@ export function ExpenseTrendChart({ points, monthLabel, onSelectDay, onSelectWee
                 Haz clic en una semana con gastos para ver sus movimientos
               </span>
             )}
+          </div>
+        </div>
+      ) : (
+        /* Monday-to-Sunday Weekday Pattern Breakdown */
+        <div>
+          <div
+            role="group"
+            aria-label={`Gasto por día de la semana en ${monthLabel}: ${formatCurrency(total)} registrados.`}
+            className="divide-y divide-line/60"
+          >
+            {weekdays.map((wd) => {
+              const hasSpend = wd.amount > 0;
+              const isHighest = weekdaysWithSpend.length > 1 && hasSpend && wd.amount === maxWeekdayValue;
+              const fillPct = hasSpend && maxWeekdayValue > 0
+                ? Math.min(100, Math.max(4, (wd.amount / maxWeekdayValue) * 100))
+                : 0;
+
+              return (
+                <div
+                  key={wd.name}
+                  className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:gap-5"
+                >
+                  <div className="flex items-center justify-between sm:w-48 sm:shrink-0 sm:justify-start sm:gap-2.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className={`text-sm font-semibold ${hasSpend ? 'text-ink' : 'text-muted'}`}>
+                        {wd.name}
+                      </span>
+                      <span className="font-num text-xs text-muted">
+                        {wd.activeDays === 0 ? 'Sin gastos' : `${wd.activeDays} ${wd.activeDays === 1 ? 'día' : 'días'}`}
+                      </span>
+                    </div>
+                    {isHighest && (
+                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
+                        Mayor
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative flex-1 py-1" aria-hidden="true">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-canvas">
+                      <div
+                        data-testid="weekday-bar-fill"
+                        className="h-full rounded-full bg-brand/85 transition-[width] duration-300"
+                        style={{ width: `${fillPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-3 sm:w-40 sm:shrink-0 sm:justify-end">
+                    <span className={`font-display font-num text-sm font-semibold ${hasSpend ? 'text-ink' : 'text-muted'}`}>
+                      {formatCurrency(wd.amount)}
+                    </span>
+                    <span className="font-num w-12 text-right text-xs text-muted">
+                      {wd.percentage.toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5 text-xs text-muted">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-brand" />
+              <span>Gasto acumulado según el día de la semana en {monthLabel}</span>
+            </div>
           </div>
         </div>
       )}

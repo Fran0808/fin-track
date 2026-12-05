@@ -80,3 +80,27 @@ it('distinguishes loading, empty data and an older API', () => {
   view.rerender(<MyMoneyView analytics={legacy} loading={false} selectedYear={2026} selectedMonth={1} />);
   expect(screen.getByRole('alert').textContent).toContain('API actualizada');
 });
+
+it('sorts top merchants by amount or frequency and renders proportional bars', () => {
+  render(
+    <MyMoneyView
+      analytics={{
+        ...analytics,
+        topMerchants: [
+          { merchantName: 'Tienda Cara', totalAmount: 200, percentage: 80, transactionCount: 1 },
+          { merchantName: 'Cafetería Diaria', totalAmount: 50, percentage: 20, transactionCount: 6 },
+        ],
+      }}
+      loading={false}
+      selectedYear={2026}
+      selectedMonth={1}
+    />
+  );
+
+  const section = screen.getByRole('region', { name: '¿Dónde gastaste más?' });
+  expect(within(section).getAllByTestId('merchant-bar-fill').length).toBe(2);
+  expect(within(section).getAllByRole('listitem')[0].textContent).toContain('Tienda Cara');
+
+  fireEvent.click(within(section).getByRole('button', { name: 'Frecuencia' }));
+  expect(within(section).getAllByRole('listitem')[0].textContent).toContain('Cafetería Diaria');
+});

@@ -45,7 +45,7 @@ export function ExpenseComparison({ analytics, loading }: { analytics: PeriodAna
             <div>
               <div className="flex items-baseline justify-between gap-3">
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Período seleccionado</h3>
+                  <h3 className="text-xs font-semibold text-muted">Período seleccionado</h3>
                   <p className="mt-0.5 text-xs text-muted">{dateLabel(analytics.periodStart!)} al {dateLabel(analytics.periodEnd!)}</p>
                 </div>
                 <p className="font-display font-num text-xl font-semibold text-ink sm:text-2xl">{formatCurrency(currentExpense)}</p>
@@ -53,7 +53,7 @@ export function ExpenseComparison({ analytics, loading }: { analytics: PeriodAna
               <div className="mt-2 h-2 rounded-full bg-canvas" aria-hidden="true">
                 <div
                   data-testid="current-period-bar"
-                  className="h-full rounded-full bg-brand transition-all duration-300"
+                  className="h-full rounded-full bg-brand transition-[width] duration-300"
                   style={{ width: `${currentBarWidth}%` }}
                 />
               </div>
@@ -62,7 +62,7 @@ export function ExpenseComparison({ analytics, loading }: { analytics: PeriodAna
             <div>
               <div className="flex items-baseline justify-between gap-3">
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Mes anterior</h3>
+                  <h3 className="text-xs font-semibold text-muted">Mes anterior</h3>
                   <p className="mt-0.5 text-xs text-muted">{dateLabel(analytics.previousPeriodStart!)} al {dateLabel(analytics.previousPeriodEnd!)}</p>
                 </div>
                 <p className="font-display font-num text-xl font-semibold text-ink sm:text-2xl">{formatCurrency(previousExpense)}</p>
@@ -70,7 +70,7 @@ export function ExpenseComparison({ analytics, loading }: { analytics: PeriodAna
               <div className="mt-2 h-2 rounded-full bg-canvas" aria-hidden="true">
                 <div
                   data-testid="previous-period-bar"
-                  className="h-full rounded-full bg-muted/45 transition-all duration-300"
+                  className="h-full rounded-full bg-muted/45 transition-[width] duration-300"
                   style={{ width: `${previousBarWidth}%` }}
                 />
               </div>
@@ -78,7 +78,7 @@ export function ExpenseComparison({ analytics, loading }: { analytics: PeriodAna
           </div>
 
           <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-3.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Diferencia registrada</h3>
+            <h3 className="text-xs font-semibold text-muted">Diferencia registrada</h3>
             <p className={`font-display font-num text-lg font-semibold sm:text-xl ${difference > 0 ? 'text-negative' : difference < 0 ? 'text-positive' : 'text-ink'}`}>
               {difference === 0 ? 'Sin diferencia' : `${formatCurrency(Math.abs(difference))} ${difference > 0 ? 'más' : 'menos'}`}
             </p>

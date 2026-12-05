@@ -139,7 +139,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
               <SyncStatus status={syncStatus} unavailable={syncStatusUnavailable} syncing={isSyncing} completedBatches={syncBatches}
                 onSync={() => { void triggerEmailSync().catch(() => {}); }} />
               <div
-                className={`flex items-center overflow-hidden transition-all duration-200 ease-out ${
+                className={`flex items-center overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out ${
                   !['configuracion', 'categorias', 'reglas'].includes(activeView) && !(activeView === 'movimientos' && (filters.allHistory || filters.startDate))
                     ? 'max-w-64 opacity-100 scale-100'
                     : 'max-w-0 opacity-0 scale-95 pointer-events-none invisible -mr-3 sm:-mr-5'

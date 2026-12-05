@@ -79,11 +79,11 @@ export const ChannelsMultiRingChart: React.FC<ChannelsMultiRingChartProps> = ({
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400 animate-pulse">
+        <div role="status" className="py-12 text-center text-xs text-muted">
           Calculando volumen de canales...
         </div>
       ) : !channels || channels.length === 0 ? (
-        <div className="py-12 text-center text-xs text-slate-400">
+        <div className="py-12 text-center text-xs text-muted">
           Sin movimientos en medios de pago este período.
         </div>
       ) : (
@@ -94,12 +94,12 @@ export const ChannelsMultiRingChart: React.FC<ChannelsMultiRingChartProps> = ({
               <svg width={size} height={size} className="transform -rotate-90">
                 <defs>
                   <linearGradient id="walletGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#9333ea" />
-                    <stop offset="100%" stopColor="#d946ef" />
+                    <stop offset="0%" stopColor="var(--color-positive)" />
+                    <stop offset="100%" stopColor="#1e6f5a" />
                   </linearGradient>
                   <linearGradient id="creditoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#1d4ed8" />
-                    <stop offset="100%" stopColor="#4f46e5" />
+                    <stop offset="0%" stopColor="var(--color-brand)" />
+                    <stop offset="100%" stopColor="#1d3b78" />
                   </linearGradient>
                   <linearGradient id="debitoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#0284c7" />
@@ -139,7 +139,7 @@ export const ChannelsMultiRingChart: React.FC<ChannelsMultiRingChartProps> = ({
                         strokeDashoffset={0}
                         strokeLinecap="round"
                         fill="none"
-                        className="transition-all duration-300"
+                        className="transition-[stroke-width] duration-300"
                         onMouseEnter={() => setHoveredChannel(key)}
                         onMouseLeave={() => setHoveredChannel(null)}
                       />
@@ -150,8 +150,8 @@ export const ChannelsMultiRingChart: React.FC<ChannelsMultiRingChartProps> = ({
 
               {/* Center Ring Indicator */}
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  {hoveredChannel ? 'Canal' : 'Canal Líder'}
+                <span className="text-[11px] font-medium text-muted">
+                  {hoveredChannel ? 'Canal' : 'Canal líder'}
                 </span>
                 <span className="text-sm font-extrabold font-num text-slate-900 truncate max-w-[100px]">
                   {selectedChannel ? channelLabel(selectedChannel) : topChannel ? channelLabel(topChannel) : 'Sin datos'}
@@ -179,7 +179,7 @@ export const ChannelsMultiRingChart: React.FC<ChannelsMultiRingChartProps> = ({
                     key={key}
                     onMouseEnter={() => setHoveredChannel(key)}
                     onMouseLeave={() => setHoveredChannel(null)}
-                    className={`p-2.5 rounded-xl border transition-all ${
+                    className={`p-2.5 rounded-xl border transition-colors ${
                       isHovered
                         ? 'bg-slate-50 border-slate-300 shadow-xs'
                         : 'bg-white border-slate-100 hover:bg-slate-50/60'

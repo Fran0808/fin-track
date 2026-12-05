@@ -108,7 +108,7 @@ export function CategoryDonutChart({
                 strokeDasharray={`${arcLength} ${circumference}`}
                 strokeDashoffset={-item.offset}
                 transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                className={`transition-all duration-200 cursor-pointer ${isDimmed ? 'opacity-40' : 'opacity-100'}`}
+                className={`transition-[opacity,stroke-width] duration-200 cursor-pointer ${isDimmed ? 'opacity-40' : 'opacity-100'}`}
                 tabIndex={0}
                 role="button"
                 aria-label={`Ver movimientos de la categoría ${item.label}: ${formatCurrency(item.amount)} (${item.percentage.toFixed(1)}%)`}
@@ -125,7 +125,7 @@ export function CategoryDonutChart({
 
         {/* Centro interactivo del anillo */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-          <span className="max-w-[110px] truncate text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <span className="max-w-[110px] truncate text-xs font-medium text-muted">
             {activeItem ? activeItem.label : 'Total'}
           </span>
           <span className="font-display font-num mt-0.5 text-base font-bold text-ink sm:text-lg">
