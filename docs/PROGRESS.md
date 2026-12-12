@@ -17,6 +17,23 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Supabase table access restricted in production
+
+- December 12, Supabase project FinTrack. Applied migration
+  `20261212170930_revoke_fintrack_table_access_from_api_roles`, which revoked
+  table grants for `anon` and `authenticated` on the eight FinTrack tables.
+  The migration checks the API roles and the application's effective privileges
+  in the same transaction. No role membership, sequence grants, RLS policies,
+  default privileges or financial data were changed.
+- Independently verified that neither API role can access the eight tables,
+  `fintrack_app` retains CRUD access and all seven sequence permissions needed
+  to generate IDs, and five JDBC connections remained open. PostgreSQL recorded
+  six additional successful table reads under `fintrack_app` between two
+  post-migration snapshots. The deployed web login loaded and unauthenticated
+  Movements access was rejected. No post-migration database permission errors
+  were found in the reviewed Render and PostgreSQL logs. The browser check had
+  no authenticated session, and no production insert was tested.
+
 ## Current checkpoint: Movement totals follow the active filters
 
 - December 12, dashboard scope (`TransactionTable`, `TransactionsView`, `App`,

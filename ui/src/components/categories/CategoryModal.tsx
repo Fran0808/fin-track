@@ -30,34 +30,33 @@ export function CategoryModal({
   onSave,
   initialCategory,
 }: CategoryModalProps) {
+  if (!isOpen) return null;
+  return (
+    <CategoryDialog
+      key={initialCategory?.id ?? 'new'}
+      onClose={onClose}
+      onSave={onSave}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
+function CategoryDialog({
+  onClose,
+  onSave,
+  initialCategory,
+}: Omit<CategoryModalProps, 'isOpen'>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState('');
-  const [color, setColor] = useState('#10B981');
-  const [icon, setIcon] = useState('tag');
+  const [name, setName] = useState(initialCategory?.name ?? '');
+  const [color, setColor] = useState(initialCategory?.color || '#10B981');
+  const [icon, setIcon] = useState(initialCategory?.icon || 'tag');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialCategory) {
-      setName(initialCategory.name);
-      setColor(initialCategory.color || '#10B981');
-      setIcon(initialCategory.icon || 'tag');
-    } else {
-      setName('');
-      setColor('#10B981');
-      setIcon('tag');
-    }
-    setError(null);
-  }, [initialCategory, isOpen]);
-
-  useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (isOpen && !dialog.open) dialog.showModal();
-    if (!isOpen && dialog.open) dialog.close();
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
 
   const title = initialCategory ? 'Editar categoría' : 'Nueva categoría';
 
@@ -159,8 +158,8 @@ export function CategoryModal({
                   aria-label={`Seleccionar color ${preset.name}`}
                   onClick={() => setColor(preset.hex)}
                   style={{ backgroundColor: preset.hex }}
-                  className={`h-7 w-7 rounded-full transition-transform ${
-                    selected ? 'scale-115 ring-3 ring-ink/20 shadow-xs' : 'hover:scale-105'
+                  className={`h-7 w-7 rounded-full transition-shadow ${
+                    selected ? 'ring-3 ring-offset-2 ring-brand shadow-xs' : 'hover:ring-2 hover:ring-offset-1 hover:ring-ink/25'
                   }`}
                 />
               );

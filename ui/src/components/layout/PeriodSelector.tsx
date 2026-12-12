@@ -20,11 +20,13 @@ const SHORT_MONTHS = [
 export function PeriodSelector({ year, month, onChange }: PeriodSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeYear, setActiveYear] = useState(year);
+  const [prevYear, setPrevYear] = useState(year);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  if (prevYear !== year) {
+    setPrevYear(year);
     setActiveYear(year);
-  }, [year]);
+  }
 
   // Click outside and escape handler
   useEffect(() => {
@@ -184,7 +186,7 @@ export function PeriodSelector({ year, month, onChange }: PeriodSelectorProps) {
         <div
           role="dialog"
           aria-label="Seleccionar período"
-          className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-line bg-white p-4 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+          className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-line bg-white p-4 shadow-xl animate-in fade-in zoom-in-95 duration-100 motion-reduce:animate-none"
         >
           {/* Year Navigation Bar */}
           <div className="flex items-center justify-between border-b border-line pb-3">

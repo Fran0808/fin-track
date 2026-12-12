@@ -70,6 +70,7 @@ export function TransactionFilters({
   const dateMenu = useRef<HTMLDetailsElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [localSearch, setLocalSearch] = useState(search);
+  const [prevSearch, setPrevSearch] = useState(search);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(Boolean(pendingReason));
   const { options: categoryOptions, error: categoryError, refresh: refreshCategories } = useCategories(true);
   const channelLabels = new Map(CHANNEL_OPTIONS.map(({ value, label }) => [value, label]));
@@ -80,9 +81,10 @@ export function TransactionFilters({
   }
   const channelOptions = Array.from(channelLabels, ([value, label]) => ({ value, label }));
 
-  useEffect(() => {
+  if (prevSearch !== search) {
+    setPrevSearch(search);
     setLocalSearch(search);
-  }, [search]);
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -286,7 +288,7 @@ export function TransactionFilters({
                 type="button"
                 onClick={() => onFilterChange({ flowType: option.value })}
                 aria-pressed={flowType === option.value}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   flowType === option.value
                     ? 'bg-white text-ink shadow-2xs'
                     : 'text-muted hover:text-ink'
@@ -339,7 +341,7 @@ export function TransactionFilters({
             aria-expanded={isAdvancedOpen}
             aria-label="Filtros avanzados"
             title="Filtros avanzados"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors ${
               isAdvancedOpen || activeAdvancedCount > 0
                 ? 'border-brand/40 bg-brand/8 text-brand'
                 : 'border-line bg-white text-ink hover:border-brand/30 hover:bg-canvas'
@@ -363,7 +365,7 @@ export function TransactionFilters({
               setLocalSearch('');
               onReset();
             }}
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted transition hover:text-negative animate-pop"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-negative animate-pop motion-reduce:animate-none"
           >
             <X className="h-3.5 w-3.5" />
             Limpiar filtros
@@ -388,7 +390,7 @@ export function TransactionFilters({
                 type="button"
                 onClick={chip.onRemove}
                 aria-label={chip.ariaLabel}
-                className="rounded p-0.5 text-muted hover:bg-brand/15 hover:text-ink focus:outline-none"
+                className="rounded p-0.5 text-muted transition-colors hover:bg-brand/15 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

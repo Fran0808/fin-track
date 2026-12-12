@@ -3,7 +3,8 @@ import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
+import { AuthProvider } from '../src/contexts/AuthContext';
+import { useAuth } from '../src/contexts/useAuth';
 import { api } from '../src/services/api';
 
 vi.mock('../src/components/effects/LoginWaves', () => ({ LoginWaves: () => null }));

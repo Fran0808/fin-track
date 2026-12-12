@@ -132,7 +132,7 @@ export function TransactionTable({
         <table className="w-full table-fixed border-collapse text-left @2xl:table-auto">
           <caption className="sr-only">Movimientos del período seleccionado</caption>
           <thead>
-            <tr className="border-y border-line bg-canvas/70 text-xs font-semibold uppercase tracking-wider text-muted">
+            <tr className="border-y border-line bg-canvas/70 text-xs font-semibold text-muted">
               <th scope="col" className="px-3 py-3 sm:px-6">Comercio o contacto</th>
               <th scope="col" className="hidden px-4 py-3 @4xl:table-cell">Categoría</th>
               <th scope="col" aria-sort={onSortChange ? getAriaSort('transactionDate') : undefined} className="hidden px-4 py-3 @2xl:table-cell">
@@ -140,7 +140,7 @@ export function TransactionTable({
                   <button
                     type="button"
                     onClick={() => toggleSort('transactionDate')}
-                    className="inline-flex items-center gap-1.5 rounded uppercase tracking-wider transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+                    className="inline-flex items-center gap-1.5 rounded transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     Fecha
                     {renderSortIcon('transactionDate')}
@@ -153,7 +153,7 @@ export function TransactionTable({
                   <button
                     type="button"
                     onClick={() => toggleSort('amount')}
-                    className="inline-flex items-center justify-end gap-1.5 rounded uppercase tracking-wider transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+                    className="inline-flex items-center justify-end gap-1.5 rounded transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     Importe
                     {renderSortIcon('amount')}
@@ -170,7 +170,7 @@ export function TransactionTable({
                   <td colSpan={6}>Cargando movimientos...</td>
                 </tr>
                 {Array.from({ length: 5 }).map((_, idx) => (
-                  <tr key={idx} className="animate-pulse" aria-hidden="true">
+                  <tr key={idx} className="animate-pulse motion-reduce:animate-none" aria-hidden="true">
                     <td className="px-3 py-3.5 sm:px-6">
                       <div className="flex items-start gap-3">
                         <div className="hidden h-8 w-8 shrink-0 rounded-lg bg-line/60 sm:block" />

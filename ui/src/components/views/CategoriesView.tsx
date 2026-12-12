@@ -55,8 +55,28 @@ export function CategoriesView() {
   }, []);
 
   useEffect(() => {
-    void loadCategories();
-  }, [loadCategories]);
+    let cancelled = false;
+    api.getCategories()
+      .then((data) => {
+        if (!cancelled) {
+          setCategories(data);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Error al cargar las categorías');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Separate user and system categories
   const { userCategories, systemCategories } = useMemo(() => {
@@ -180,7 +200,7 @@ export function CategoriesView() {
       {notification && (
         <div
           role="status"
-          className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-md transition-all ${
+          className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-md transition-opacity ${
             notification.type === 'success'
               ? 'border-positive/20 bg-positive/10 text-positive'
               : 'border-negative/20 bg-negative/10 text-negative'

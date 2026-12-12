@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, X, ChevronDown, ChevronRight, ChevronUp, Loader2, Pencil, History, ListPlus } from 'lucide-react';
 import { animate } from 'animejs';
 import type { ClassificationRuleDraft, Transaction } from '../../types';
@@ -66,12 +66,19 @@ function TransactionDetailContent({
   const [reconciling, setReconciling] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const [correctionMode, setCorrectionMode] = useState<'edit' | 'history' | null>(() => startEditing && presentation === 'sidebar' && transaction.reconciledToId == null ? 'edit' : null);
+  const [prevStartEditing, setPrevStartEditing] = useState(startEditing);
+  if (prevStartEditing !== startEditing) {
+    setPrevStartEditing(startEditing);
+    if (startEditing && presentation === 'sidebar' && transaction.reconciledToId == null) {
+      setCorrectionMode('edit');
+    }
+  }
   const busy = isSaving || reconciling || correcting;
   const [archived, setArchived] = useState(transaction.reconciledToId != null);
   const readOnly = transaction.reconciledToId != null || archived;
   const docked = presentation === 'sidebar' && wideScreen;
 
-  const triggerClose = () => {
+  const triggerClose = useCallback(() => {
     if (busy || isClosing.current) return;
     const dialog = dialogRef.current;
     if (!dialog) {
@@ -110,7 +117,7 @@ function TransactionDetailContent({
         },
       });
     }
-  };
+  }, [busy, docked, onClose, onClosing]);
 
   useLayoutEffect(() => {
     if (prevTxId.current !== transaction.id) {
@@ -141,16 +148,10 @@ function TransactionDetailContent({
   }, [transaction, startEditing, presentation]);
 
   useEffect(() => {
-    if (startEditing && presentation === 'sidebar' && transaction.reconciledToId == null) {
-      setCorrectionMode('edit');
-    }
-  }, [startEditing, presentation, transaction.reconciledToId]);
-
-  useEffect(() => {
     if (closing && !isClosing.current) {
       triggerClose();
     }
-  }, [closing]);
+  }, [closing, triggerClose]);
 
   useEffect(() => {
     if (presentation !== 'sidebar' || typeof window.matchMedia !== 'function') return;

@@ -74,12 +74,14 @@ export function useFinance(userId: number) {
   const summaryResource = useQueryResource<FinancialSummary>(summaryQuery, 'Error al cargar el resumen');
   const analyticsResource = useQueryResource<PeriodAnalytics>(analyticsQuery, 'Error al cargar analítica financiera', periodCacheKey);
   const transactionResource = useQueryResource<TransactionPageResponse>(transactionsQuery, 'Error al cargar transacciones');
-  useEffect(() => {
+  const [prevPageData, setPrevPageData] = useState(transactionResource.data);
+  if (transactionResource.data !== prevPageData) {
+    setPrevPageData(transactionResource.data);
     const page = transactionResource.data;
     if (page && page.number > 0 && page.number >= page.totalPages) {
       setFilters(current => ({ ...current, page: Math.max(0, page.totalPages - 1) }));
     }
-  }, [transactionResource.data]);
+  }
   const recentResource = useQueryResource<PageResponse<Transaction>>(recentQuery, 'Error al cargar movimientos recientes', periodCacheKey);
   const { refresh: loadSummary } = summaryResource;
   const { refresh: loadAnalytics, clearCache: clearAnalyticsCache } = analyticsResource;
