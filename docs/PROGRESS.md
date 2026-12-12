@@ -17,6 +17,19 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Movement totals follow the active filters
+
+- December 12, dashboard scope (`TransactionTable`, `TransactionsView`, `App`,
+  `useFinance`). Rows, the result count and totals come from the active query.
+  A new query shows a loading state until it completes. If it fails, its retry
+  action repeats the same query. The empty state is reserved for confirmed empty
+  results.
+- `finance-reliability.test.tsx` reproduced the stale total before the fix and
+  now verifies a search with a delayed response, a failure and a successful retry.
+  `npm test` (182 tests), `npm run lint` and `npm run build` passed. The compiled
+  dashboard passed the same flow in Chrome at 1440 and 390 px with synthetic API
+  data. No deployment was performed.
+
 ## Current checkpoint: Android capture review notice removal (1.9.1)
 
 - December 12, Android scope (`DashboardScreen`, capture inbox DAO and diagnostics).

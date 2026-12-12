@@ -264,6 +264,7 @@ export function useFinance(userId: number) {
     loadingRecent: recentResource.loading,
     loadingSummary: analyticsResource.loading,
     loadingTransactions: transactionResource.loading,
+    refreshTransactions: loadTransactions,
     isSyncing,
     syncBatches,
     syncStatus,

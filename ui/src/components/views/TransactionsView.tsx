@@ -19,6 +19,7 @@ interface TransactionsViewProps {
   exportFilters?: TransactionFilterParams;
   onFilterChange: (filters: Partial<TransactionFilterParams>) => void;
   onPageChange: (newPage: number) => void;
+  onRetry?: () => void;
   onSelectTransaction: (transaction: Transaction, options?: { edit?: boolean }) => void;
   periodName?: string;
   onCreated?: (transaction: Transaction) => void;
@@ -31,6 +32,7 @@ export function TransactionsView({
   exportFilters = filters,
   onFilterChange,
   onPageChange,
+  onRetry,
   onSelectTransaction,
   periodName,
   onCreated,
@@ -155,6 +157,7 @@ export function TransactionsView({
           loading={loading}
           periodName={dateScope}
           onPageChange={onPageChange}
+          onRetry={onRetry}
           onSortChange={(sort) => onFilterChange({ sort })}
           onSelectTransaction={onSelectTransaction}
         />

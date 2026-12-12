@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { ArrowDown, ArrowDownLeft, ArrowLeftRight, ArrowUp, ArrowUpDown, ArrowUpRight, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import type { TransactionSort } from '../../services/api';
 import type { Transaction, TransactionPageResponse, FlowType } from '../../types';
@@ -14,6 +13,7 @@ interface TransactionTableProps {
   loading: boolean;
   periodName?: string;
   onPageChange: (page: number) => void;
+  onRetry?: () => void;
   onSortChange?: (sort: TransactionSort) => void;
   onSelectTransaction: (transaction: Transaction, options?: { edit?: boolean }) => void;
 }
@@ -66,21 +66,12 @@ export function TransactionTable({
   loading,
   periodName,
   onPageChange,
+  onRetry,
   onSortChange,
   onSelectTransaction,
   selectedTransactionId,
   selectionDisabled = false,
 }: TransactionTableProps) {
-  const cacheByFlow = useRef<Map<string, TransactionPageResponse>>(new Map());
-  const prevPeriodRef = useRef(periodName);
-  const prevSortRef = useRef(sort);
-
-  if (prevPeriodRef.current !== periodName || prevSortRef.current !== sort) {
-    prevPeriodRef.current = periodName;
-    prevSortRef.current = sort;
-    cacheByFlow.current.clear();
-  }
-
   const toggleSort = (field: 'transactionDate' | 'amount') => {
     if (!onSortChange) return;
     const desc: TransactionSort = `${field},desc`;
@@ -100,34 +91,6 @@ export function TransactionTable({
     return 'none';
   };
 
-  const currentFlowKey = flowType || '';
-
-  if (pageData) {
-    cacheByFlow.current.set(currentFlowKey, pageData);
-    if (currentFlowKey === '') {
-      for (const key of ['EXPENSE', 'INCOME', 'INTERNAL_TRANSFER']) {
-        cacheByFlow.current.delete(key);
-      }
-    }
-  }
-
-  let displayData: TransactionPageResponse | null = pageData;
-  if (!displayData) {
-    if (cacheByFlow.current.has(currentFlowKey)) {
-      displayData = cacheByFlow.current.get(currentFlowKey)!;
-    } else if (currentFlowKey && cacheByFlow.current.has('') && cacheByFlow.current.get('')!.number === 0) {
-      const allData = cacheByFlow.current.get('')!;
-      const filtered = allData.content.filter(t => t.flowType === currentFlowKey);
-      displayData = {
-        ...allData,
-        content: filtered,
-        totalElements: filtered.length,
-        totalPages: 1,
-        number: 0,
-      };
-      cacheByFlow.current.set(currentFlowKey, displayData);
-    }
-  }
   const metrics = [
     { flow: 'EXPENSE', key: 'totalExpense', label: 'Gastos' },
     { flow: 'INCOME', key: 'totalIncome', label: 'Entradas' },
@@ -142,18 +105,21 @@ export function TransactionTable({
     <div>
       <div className="flex flex-col gap-4 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6" aria-busy={loading}>
         <div className="shrink-0">
-          <h2 className="font-display text-base font-semibold">{displayData ? `${displayData.totalElements} ${displayData.totalElements === 1 ? 'movimiento' : 'movimientos'}` : 'Cargando movimientos'}</h2>
+          <h2 className="font-display text-base font-semibold">
+            {pageData ? `${pageData.totalElements} ${pageData.totalElements === 1 ? 'movimiento' : 'movimientos'}`
+              : loading ? 'Cargando movimientos' : 'Movimientos no disponibles'}
+          </h2>
           {scope && <p className="mt-1 text-xs text-muted">{scope}</p>}
           
         </div>
-        {displayData && (displayData.summary ? (
+        {pageData && (pageData.summary ? (
           <div role="group" aria-label="Total del filtro">
             <p className="sr-only">Totales de todos los resultados de la búsqueda, no solo de esta página.</p>
             <dl className="grid grid-cols-3 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:justify-end sm:gap-x-8">
               {visibleMetrics.map(metric => (
                 <div key={metric.key} className="min-w-0">
                   <dt className="min-h-8 text-xs text-muted sm:min-h-0">{metric.label}</dt>
-                  <dd className={`font-num mt-0.5 break-words text-base font-semibold sm:text-lg ${metric.flow === 'INCOME' ? 'text-positive' : 'text-ink'}`}>{formatCurrency(displayData.summary![metric.key])}</dd>
+                  <dd className={`font-num mt-0.5 break-words text-base font-semibold sm:text-lg ${metric.flow === 'INCOME' ? 'text-positive' : 'text-ink'}`}>{formatCurrency(pageData.summary![metric.key])}</dd>
                 </div>
               ))}
             </dl>
@@ -198,7 +164,7 @@ export function TransactionTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-line/60">
-            {loading && !displayData ? (
+            {loading && !pageData ? (
               <>
                 <tr className="sr-only">
                   <td colSpan={6}>Cargando movimientos...</td>
@@ -232,9 +198,20 @@ export function TransactionTable({
                   </tr>
                 ))}
               </>
-            ) : !displayData?.content.length ? (
+            ) : !pageData ? (
+              <tr>
+                <td colSpan={6} className="space-y-3 px-6 py-12 text-center text-sm text-muted">
+                  <p>No se pudieron cargar los movimientos de esta consulta.</p>
+                  {onRetry && (
+                    <button type="button" onClick={onRetry} className="rounded-lg border border-line px-4 py-2 font-semibold text-brand hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand">
+                      Reintentar consulta de movimientos
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ) : !pageData.content.length ? (
               <tr><td colSpan={6} className="px-6 py-12 text-center text-sm text-muted">No se encontraron movimientos. Prueba otro período o ajusta los filtros.</td></tr>
-            ) : displayData.content.map((transaction) => {
+            ) : pageData.content.map((transaction) => {
               const isIncome = transaction.flowType === 'INCOME';
               const isTransfer = transaction.flowType === 'INTERNAL_TRANSFER';
               const Icon = isIncome ? ArrowDownLeft : isTransfer ? ArrowLeftRight : ArrowUpRight;
@@ -311,19 +288,19 @@ export function TransactionTable({
         </div>
       </div>
 
-      {displayData && <div className="flex flex-wrap items-start justify-between gap-3 border-t border-line px-5 py-3 sm:px-6">
+      {pageData && <div className="flex flex-wrap items-start justify-between gap-3 border-t border-line px-5 py-3 sm:px-6">
           <div role="group" aria-label="Esta página" className="flex flex-wrap gap-x-4 gap-y-1 py-1 text-xs text-muted">
-            <span>{displayData.content.length} {displayData.content.length === 1 ? 'movimiento' : 'movimientos'} en esta página</span>
+            <span>{pageData.content.length} {pageData.content.length === 1 ? 'movimiento' : 'movimientos'} en esta página</span>
             {visibleMetrics.map(metric => {
-              const cents = displayData.content.filter(t => t.flowType === metric.flow).reduce((total, t) => total + Math.round(t.amount * 100), 0);
+              const cents = pageData.content.filter(t => t.flowType === metric.flow).reduce((total, t) => total + Math.round(t.amount * 100), 0);
               return <span key={metric.key}>{metric.label}: <strong className="font-num font-semibold text-ink">{formatCurrency(cents / 100)}</strong></span>;
             })}
           </div>
-        {displayData.totalPages > 1 && <nav aria-label="Paginación de movimientos" className="flex items-center gap-3">
-          <span className="text-xs text-muted">{displayData.number * displayData.size + 1}–{displayData.number * displayData.size + displayData.content.length} de {displayData.totalElements}</span>
+        {pageData.totalPages > 1 && <nav aria-label="Paginación de movimientos" className="flex items-center gap-3">
+          <span className="text-xs text-muted">{pageData.number * pageData.size + 1}–{pageData.number * pageData.size + pageData.content.length} de {pageData.totalElements}</span>
           <div className="flex gap-2">
-            <button type="button" onClick={() => onPageChange(displayData.number - 1)} disabled={displayData.number === 0 || loading} className="rounded-lg border border-line p-2 text-ink hover:bg-canvas disabled:opacity-40" aria-label="Página anterior"><ChevronLeft className="h-4 w-4" /></button>
-            <button type="button" onClick={() => onPageChange(displayData.number + 1)} disabled={displayData.number + 1 >= displayData.totalPages || loading} className="rounded-lg border border-line p-2 text-ink hover:bg-canvas disabled:opacity-40" aria-label="Página siguiente"><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onPageChange(pageData.number - 1)} disabled={pageData.number === 0 || loading} className="rounded-lg border border-line p-2 text-ink hover:bg-canvas disabled:opacity-40" aria-label="Página anterior"><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onPageChange(pageData.number + 1)} disabled={pageData.number + 1 >= pageData.totalPages || loading} className="rounded-lg border border-line p-2 text-ink hover:bg-canvas disabled:opacity-40" aria-label="Página siguiente"><ChevronRight className="h-4 w-4" /></button>
           </div>
         </nav>}
       </div>}

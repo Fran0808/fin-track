@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TransactionsView } from '../src/components/views/TransactionsView';
 import { useFinance } from '../src/hooks/useFinance';
 import { api } from '../src/services/api';
 import type { EmailSyncResponse, PageResponse, PeriodAnalytics, Transaction, TransactionPageResponse } from '../src/types';
+import { formatCurrency } from '../src/utils';
 
 const transaction: Transaction = { id: 1, amount: 10, flowType: 'EXPENSE', contactName: 'Synthetic merchant', channel: 'YAPE', transactionDate: '2026-10-01T12:00:00', createdAt: '2026-10-01T12:00:00', transactionHash: 'synthetic' };
 const page: PageResponse<Transaction> = { content: [transaction], totalElements: 1, totalPages: 1, number: 0, size: 10, first: true, last: true, empty: false };
@@ -22,6 +24,49 @@ beforeEach(() => {
   vi.spyOn(api, 'getTransactions').mockResolvedValue(page);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it('shows only the current search total after a delayed response, failure and retry', async () => {
+  const initial = { ...page, summary: { totalExpense: 10, totalIncome: 0, internalTransfersAmount: 0 } };
+  const filtered = deferred<TransactionPageResponse>();
+  const retried = deferred<TransactionPageResponse>();
+  const searches = vi.fn().mockReturnValueOnce(filtered.promise).mockReturnValueOnce(retried.promise);
+  vi.spyOn(api, 'getCategories').mockResolvedValue([]);
+  vi.spyOn(api, 'getPaymentChannels').mockResolvedValue([]);
+  vi.mocked(api.getTransactions).mockImplementation(filters => filters?.search === 'farmacia'
+    ? searches()
+    : Promise.resolve(initial));
+
+  function Movements() {
+    const finance = useFinance(1);
+    return <TransactionsView pageData={finance.transactionsPage} loading={finance.loadingTransactions}
+      filters={finance.filters} onFilterChange={finance.handleFilterChange} onPageChange={finance.handlePageChange}
+      onRetry={() => void finance.refreshTransactions()} onSelectTransaction={vi.fn()} periodName="10/2026" />;
+  }
+
+  render(<Movements />);
+  const filterTotal = () => screen.queryByRole('group', { name: 'Total del filtro' });
+  await waitFor(() => expect(filterTotal()).not.toBeNull());
+  expect(within(filterTotal()!).getByText(formatCurrency(10).replace(/\s/g, ' '))).toBeDefined();
+
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'farmacia' } });
+  await waitFor(() => expect(searches).toHaveBeenCalledTimes(1));
+  expect(filterTotal()).toBeNull();
+  expect(screen.queryByText(transaction.contactName!)).toBeNull();
+
+  await act(async () => filtered.reject(new Error('Network failure')));
+  expect(filterTotal()).toBeNull();
+  expect(screen.queryByText(/No se encontraron movimientos/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar consulta de movimientos' }));
+  expect(searches).toHaveBeenCalledTimes(2);
+  expect(filterTotal()).toBeNull();
+
+  await act(async () => retried.resolve({ ...initial,
+    content: [{ ...transaction, amount: 25, contactName: 'Farmacia de prueba' }],
+    summary: { ...initial.summary, totalExpense: 25 },
+  }));
+  expect(within(filterTotal()!).getByText(formatCurrency(25).replace(/\s/g, ' '))).toBeDefined();
+  expect(screen.getByText('Farmacia de prueba')).toBeDefined();
+});
 
 it('keeps the latest search when an old request finishes later', async () => {
   const old = deferred<TransactionPageResponse>();

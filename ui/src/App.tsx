@@ -50,6 +50,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
     loadingRecent,
     loadingSummary,
     loadingTransactions,
+    refreshTransactions,
     syncStatus,
     syncStatusUnavailable,
     isSyncing,
@@ -239,6 +240,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
               exportFilters={transactionFilters}
               onFilterChange={handleFilterChange}
               onPageChange={handlePageChange}
+              onRetry={() => void refreshTransactions()}
               onSelectTransaction={(transaction, options) => {
                 const isCurrentlySelected = selectedTransaction?.id === transaction.id;
                 const wantsEdit = options?.edit ?? false;
