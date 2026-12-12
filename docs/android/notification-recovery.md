@@ -146,9 +146,9 @@ No HTTP redirects are followed, so configure the canonical endpoint directly.
 HTTP release pairings retain all local rows and ownership but cannot send until
 the same backend's HTTPS address is verified through the address-change dialog.
 
-**Ver capturas por revisar** displays up to 100 current-scope/unassigned observations
-and fixed reasons, outside the sanitized diagnostic log. It does not approve a
-payment, assign it to another user, or send ambiguous evidence to the server.
+Captures without a confirmed movement stay out of synchronization. Android shows
+their outcome as a generic event in the capture diagnostic history. The pending
+capture count covers only observations still waiting to be processed.
 
 Synchronization is queued after saving, requires network connectivity and uses
 `APPEND_OR_REPLACE` so a new capture does not cancel a running upload. Each run

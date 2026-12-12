@@ -75,7 +75,6 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
     var unpair by rememberSaveable { mutableStateOf(false) }
     var changeServer by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
-    var inboxReview by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var statusName by rememberSaveable { mutableStateOf(MovementStatus.ALL.name) }
     var startDay by rememberSaveable { mutableStateOf<String?>(null) }
@@ -95,10 +94,10 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var updateError by remember { mutableStateOf<String?>(null) }
     val capture by CaptureStatus.state.collectAsState()
-    val inboxFlow = remember(session?.ownerKey) { AppDatabase.getDatabase(context).captureInboxDao().counts(session?.ownerKey) }
-    val inboxCounts by key(session?.ownerKey) { inboxFlow.collectAsState(com.financemanager.listener.data.InboxCounts(0, 0)) }
-    val reviewFlow = remember(session?.ownerKey) { AppDatabase.getDatabase(context).captureInboxDao().review(session?.ownerKey) }
-    val reviewCaptures by key(session?.ownerKey) { reviewFlow.collectAsState(emptyList()) }
+    val pendingCapturesFlow = remember(session?.ownerKey) {
+        AppDatabase.getDatabase(context).captureInboxDao().pendingCount(session?.ownerKey)
+    }
+    val pendingCaptures by key(session?.ownerKey) { pendingCapturesFlow.collectAsState(0) }
     val ownedFlow = remember(session?.ownerKey) { dao.getTransactionsFlow(session?.ownerKey) }
     val owned by key(session?.ownerKey) { ownedFlow.collectAsState(emptyList()) }
     val unassigned by remember { dao.unassignedTransactions() }.collectAsState(emptyList())
@@ -211,7 +210,7 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
     }
 
     val isReady = permission && capture.connected && session != null
-    val needsAttention = !permission || capture.syncPhase == SyncPhase.AUTH_REQUIRED || inboxCounts.review > 0 || capture.lastError != null
+    val needsAttention = !permission || capture.syncPhase == SyncPhase.AUTH_REQUIRED || capture.lastError != null
 
     Scaffold(
         modifier = modifier,
@@ -372,11 +371,6 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
                                 statusColor = Negative
                                 statusBg = SoftNegative
                             }
-                            inboxCounts.review > 0 -> {
-                                statusTitle = "${inboxCounts.review} por revisar"
-                                statusColor = Negative
-                                statusBg = SoftNegative
-                            }
                             !capture.connected -> {
                                 statusTitle = "Esperando a Android"
                                 statusColor = Warning
@@ -440,21 +434,8 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
                                 Text(capture.syncMessage, fontSize = 13.sp, color = Muted)
                             }
 
-                            if (inboxCounts.pending > 0) {
-                                Text("${inboxCounts.pending} capturas pendientes de procesar", fontSize = 13.sp, color = Muted)
-                            }
-                            if (inboxCounts.review > 0) {
-                                Text(
-                                    "${inboxCounts.review} capturas por revisar; requieren atención y no se enviarán como movimientos nuevos.",
-                                    fontSize = 13.sp,
-                                    color = Negative
-                                )
-                                OutlinedButton(
-                                    onClick = { tab = 2; diagnostics = true; inboxReview = true },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Ver capturas por revisar")
-                                }
+                            if (pendingCaptures > 0) {
+                                Text("$pendingCaptures capturas pendientes de procesar", fontSize = 13.sp, color = Muted)
                             }
                             capture.lastError?.let { Text(it, fontSize = 13.sp, color = Negative) }
 
@@ -769,8 +750,7 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
                                 Text("Última notificación recibida: ${formatDiagnosticTime(capture.lastNotification)}", color = Muted, fontSize = 13.sp)
                                 Text("Última captura guardada: ${formatDiagnosticTime(capture.lastCaptured)}", color = Muted, fontSize = 13.sp)
                                 Text("Último movimiento guardado: ${formatDiagnosticTime(capture.lastSaved)}", color = Muted, fontSize = 13.sp)
-                                if (inboxCounts.pending > 0) Text("${inboxCounts.pending} capturas pendientes de procesar", color = Muted, fontSize = 13.sp)
-                                if (inboxCounts.review > 0) Text("${inboxCounts.review} capturas por revisar; requieren atención y no se enviarán como movimientos nuevos.", color = Negative, fontSize = 13.sp)
+                                if (pendingCaptures > 0) Text("$pendingCaptures capturas pendientes de procesar", color = Muted, fontSize = 13.sp)
                                 Text(
                                     "Solo se procesan notificaciones de aplicaciones compatibles. Recibir una notificación no significa que se haya reconocido un pago; los avisos promocionales también pueden descartarse.",
                                     color = Muted,
@@ -789,31 +769,6 @@ fun DashboardScreen(modifier: Modifier = Modifier) {
                                     Text(formatDiagnosticTime(event.time), color = Muted, fontSize = 12.sp)
                                 }
                                 Text("Se conservan los últimos 30 eventos, sin nombres, importes ni códigos de seguridad.", color = Muted, fontSize = 12.sp)
-                                TextButton(onClick = { inboxReview = !inboxReview }) {
-                                    Text(if (inboxReview) "Ocultar capturas por revisar" else "Ver capturas por revisar")
-                                }
-                                if (inboxReview) {
-                                    Text("Evidencia local: no representa movimientos confirmados ni se envía automáticamente. Se muestran hasta 100 capturas.", color = Muted, fontSize = 12.sp)
-                                    reviewCaptures.forEach { observation ->
-                                        HorizontalDivider(color = Line)
-                                        Text(formatDiagnosticTime(observation.receivedAt), fontSize = 12.sp, color = Muted)
-                                        Text(
-                                            when (observation.reason) {
-                                                "REUSED_ACTIVE_SOURCE" -> "No se pudo diferenciar una actualización de otro pago."
-                                                "LEGACY_AMBIGUITY" -> "Coincide con varios registros antiguos."
-                                                "MULTIPLE_AMOUNTS", "CONFLICTING_DIRECTION" -> "El contenido financiero es ambiguo."
-                                                "CONTENT_LIMIT" -> "El aviso excede el tamaño admitido."
-                                                else -> "Formato pendiente de revisión."
-                                            },
-                                            fontSize = 13.sp
-                                        )
-                                        observation.title?.let { Text(it, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
-                                        val evidence = observation.bigText?.takeIf { it.isNotBlank() } ?: observation.text
-                                            ?: runCatching { com.financemanager.listener.capture.CaptureEncoding.decode(observation.lines).joinToString("\n").takeIf { it.isNotBlank() } }.getOrNull()
-                                        if (evidence != null) Text(evidence, fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
-                                        else Text("El contenido ya no está disponible por la política de conservación.", color = Muted, fontSize = 12.sp)
-                                    }
-                                }
                             }
                         }
                     }

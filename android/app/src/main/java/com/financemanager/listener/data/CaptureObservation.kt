@@ -47,5 +47,3 @@ data class CaptureObservation(
         }
     }
 }
-
-data class InboxCounts(val pending: Int, val review: Int)

@@ -25,7 +25,7 @@ enum class SyncPhase { IDLE, QUEUED, SENDING, COMPLETE, AUTH_REQUIRED, RETRY, RE
 enum class CaptureEvent(val label: String) {
     RECEIVED("Notificación compatible recibida"),
     CAPTURED("Notificación guardada para procesar"),
-    REVIEW("Captura conservada para revisión"),
+    REVIEW("Aviso sin movimiento confirmado"),
     RECOGNIZED("Movimiento reconocido"),
     UNRECOGNIZED("No se pudo identificar un movimiento"),
     GROUP_SUMMARY("Resumen de notificaciones omitido"),

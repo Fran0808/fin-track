@@ -1,6 +1,6 @@
 ﻿# Project progress
 
-Updated: November 27, 2026. This is the entry point for current work, not a release
+Updated: December 12, 2026. This is the entry point for current work, not a release
 history or a replacement for Git. Validate it against `git status` and the current
 diff before resuming; working copies can contain newer or unrelated changes.
 
@@ -16,6 +16,23 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Android capture | FinTrack 1.3.10 (23): provider-extension dispatch, release HTTPS, redirect protection and credential-backup exclusions; 83 JVM tests per debug/captureTest/release variant passed, APK metadata verified and `android-v1.3.10` published on GitHub Releases (`fintrack.apk`). Prior 1.3.2â€“1.3.9 reboot/Doze and cleanup evidence is retained in the detailed record. | Hosted CI for the latest commit, full lifecycle rerun, deployed HTTPS, real backup/transfer and physical/OEM acceptance remain. See [capture progress](android/capture-progress.md). |
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
+
+## Current checkpoint: Android capture review notice removal (1.9.1)
+
+- December 12, Android scope (`DashboardScreen`, capture inbox DAO and diagnostics).
+  Removed the review badge and list. The pending count covers only observations
+  awaiting processing. Ambiguous observations still cannot create or upload a
+  financial movement and appear only as generic events in capture diagnostics.
+  The local database schema and retention behavior are unchanged.
+- Updated `CaptureInboxTest` to verify that the pending count is scoped and drops
+  after processing malformed captures without creating movements. A synthetic
+  SQLite check passed for existing review rows and multiple owners. All 105 JVM
+  tests passed per Android variant (debug, captureTest and release), and the debug
+  and instrumentation APKs built successfully. The debug APK reports `1.9.1 (30)`
+  and contains the generic diagnostic message without the old review controls.
+  The dashboard build and 181 tests passed. The next acceptance check is to run
+  `CaptureInboxTest` and inspect Home on an authorized test device. No device
+  installation or publication was performed.
 
 ## Current checkpoint: Android Gradle CI reliability fix
 

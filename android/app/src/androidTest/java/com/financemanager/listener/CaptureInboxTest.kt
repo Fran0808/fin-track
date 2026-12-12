@@ -91,12 +91,15 @@ class CaptureInboxTest {
             inbox.insert(observation().copy(packageName = "com.android.shell"))
             val limit = inbox.insert(observation().copy(truncated = true))
             val malformed = inbox.insert(observation().copy(lines = "999:x"))
+            assertEquals(3, inbox.pendingCount("owner-a").first())
+            assertEquals(0, inbox.pendingCount("owner-b").first())
             NotificationInboxProcessor(db, NotificationParserDispatcher(listOf(YapeNotificationParser()))).drain()
             assertTrue(db.transactionDao().getUnsyncedTransactions("owner-a").isEmpty())
+            assertEquals("REVIEW", inbox.get(limit)?.status)
             assertEquals("CONTENT_LIMIT", inbox.get(limit)?.reason)
+            assertEquals("REVIEW", inbox.get(malformed)?.status)
             assertEquals("INVALID_CONTENT_ENCODING", inbox.get(malformed)?.reason)
-            assertEquals(2, inbox.counts("owner-a").first().review)
-            assertEquals(0, inbox.counts("owner-b").first().review)
+            assertEquals(0, inbox.pendingCount("owner-a").first())
         }
     }
 
