@@ -17,18 +17,22 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
-## Current checkpoint: FinTrack MCP demo serves a monthly summary
+## Current checkpoint: FinTrack MCP reads monthly totals from the API
 
-- December 20, Codex, branch `fintrack-mcp`. The local [MCP demo](../mcp/README.md)
-  exposes one read-only tool, `resumen_mensual`, over stdio. It returns a
-  synthetic October 2026 summary with exact PEN decimal strings and shows own
-  transfers separately from the net flow.
-- `npm test` in `mcp` compiled the TypeScript and passed the official-client
-  protocol test for tool discovery, the exact summary, invalid months and
-  months with no demo data.
-- The demo uses synthetic data and has no production connection. The next
-  feature is a read-only connection to the authenticated FinTrack period
-  analytics endpoint, followed by comparison with the panel for the same month.
+- December 20, Codex, branch `fintrack-mcp`. The settings view issues a
+  15-minute token for the [monthly summary route](architecture/contracts.md#mcp-monthly-summary).
+  The local [MCP server](../mcp/README.md) uses it for one read-only tool,
+  `resumen_mensual`, and keeps the October 2026 demo available without configuration.
+- The disposable PostgreSQL run built the backend and passed 401 tests and
+  eight migration checks. It compared the MCP route with dashboard period
+  analytics and verified tenant isolation and rejection on other protected routes.
+  The official MCP client passed six tests over stdio, including a simulated HTTP
+  API, exact decimal arithmetic, rejected credentials and redirect handling.
+  The dashboard passed 190 tests, lint and build. A Chrome smoke test issued
+  a synthetic token and checked the panel at widths of 390 and 1440 pixels.
+- Deployment and a comparison using an authorized real account remain pending.
+  The next acceptance check is to query the same month through the updated panel
+  and the MCP client using a temporary token.
 
 ## Current checkpoint: Merchant frequency ranks the full expense period
 

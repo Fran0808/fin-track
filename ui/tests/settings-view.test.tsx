@@ -49,6 +49,19 @@ it('shows the real Gmail state and opens mobile pairing', () => {
   expect(props.onOpenPairing).toHaveBeenCalledOnce();
 });
 
+it('issues a temporary MCP token on request and displays its lifetime', async () => {
+  const issueToken = vi.spyOn(api, 'issueMcpToken')
+    .mockResolvedValue({ token: 'synthetic.mcp.token', expiresIn: 900 });
+  renderSettings();
+  expect(screen.queryByLabelText('Token MCP')).toBeNull();
+  expect(issueToken).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Generar token MCP' }));
+  const input = await screen.findByLabelText<HTMLInputElement>('Token MCP');
+  expect(input.value).toBe('synthetic.mcp.token');
+  expect(input.readOnly).toBe(true);
+  expect(screen.getByText('Caduca en 15 minutos.')).toBeTruthy();
+});
+
 it('reports how many new movements were saved after a manual sync', async () => {
   const props = renderSettings();
   fireEvent.click(screen.getByRole('button', { name: 'Sincronizar ahora' }));

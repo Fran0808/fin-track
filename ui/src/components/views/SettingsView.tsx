@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PhoneReceptionPanel } from '../settings/PhoneReceptionPanel';
+import { McpAccessPanel } from '../settings/McpAccessPanel';
 import { emailFailureAdvice, emailSyncState } from '../settings/sourceDiagnostics';
 import {
   AlertCircle,
@@ -325,6 +326,7 @@ export function SettingsView({
           </div>
         </section>
       </div>
+      <McpAccessPanel />
     </div>
   );
 }

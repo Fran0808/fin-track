@@ -23,6 +23,7 @@ Spanish-language web dashboard.
 - Categorize transactions manually or create rules based on merchant names.
 - Review uncategorized movements, add missing ones, and correct recorded details.
 - Filter your transaction history by date, category, or payment method and export it to CSV.
+- Use the [local MCP server](mcp/README.md) to query your monthly totals with a temporary, read-only credential.
 
 FinTrack reports recorded movements in Peruvian soles (PEN). Transfers between
 your own accounts are excluded from spending.

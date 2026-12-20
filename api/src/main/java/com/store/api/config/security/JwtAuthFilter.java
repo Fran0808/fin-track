@@ -1,6 +1,7 @@
 package com.store.api.config.security;
 
 import com.store.api.model.entity.User;
+import com.store.api.controller.analytics.McpAccessController;
 import com.store.api.repository.UserRepository;
 import com.store.api.service.auth.JwtService;
 import jakarta.servlet.FilterChain;
@@ -82,13 +83,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 }
             }
 
-            // 2. Check for Web JWT Bearer Token if not authenticated via device token
+            // 2. Use only the bearer credential accepted by the requested route.
             if (user.isEmpty()) {
                 String authHeader = request.getHeader(AUTH_HEADER);
                 if (authHeader != null && authHeader.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
                     String token = authHeader.substring(BEARER_PREFIX.length()).trim();
                     if (!token.isEmpty()) {
-                        user = jwtService.extractUserId(token).flatMap(userRepository::findById);
+                        boolean isMcpRead = "GET".equals(request.getMethod())
+                                && McpAccessController.MONTHLY_SUMMARY_PATH.equals(path);
+                        Optional<Long> userId = isMcpRead
+                                ? jwtService.extractMcpSummaryUserId(token)
+                                : jwtService.extractUserId(token);
+                        user = userId.flatMap(userRepository::findById);
                     }
                 }
             }

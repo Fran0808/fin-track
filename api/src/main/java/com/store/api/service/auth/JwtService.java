@@ -12,11 +12,14 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @Slf4j
 public class JwtService {
 
+    public static final int MCP_TOKEN_TTL_SECONDS = 900;
+    private static final String MCP_SUMMARY_AUDIENCE = "fintrack-mcp-monthly-summary";
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -46,7 +49,18 @@ public class JwtService {
                 .compact();
     }
 
-    public Optional<Claims> validateAndGetClaims(String token) {
+    public String generateMcpSummaryToken(User user) {
+        Date now = new Date();
+        return Jwts.builder()
+                .audience().add(MCP_SUMMARY_AUDIENCE).and()
+                .claim("userId", user.getId())
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + MCP_TOKEN_TTL_SECONDS * 1000L))
+                .signWith(signingKey)
+                .compact();
+    }
+
+    private Optional<Claims> validateAndGetClaims(String token) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(signingKey)
@@ -61,18 +75,26 @@ public class JwtService {
     }
 
     public Optional<Long> extractUserId(String token) {
+        return webClaims(token).map(JwtService::userId);
+    }
+
+    public Optional<Long> extractMcpSummaryUserId(String token) {
         return validateAndGetClaims(token)
-                .map(claims -> {
-                    Object val = claims.get("userId");
-                    if (val instanceof Number num) {
-                        return num.longValue();
-                    }
-                    return null;
-                });
+                .filter(claims -> Set.of(MCP_SUMMARY_AUDIENCE).equals(claims.getAudience()))
+                .filter(claims -> claims.getExpiration() != null)
+                .map(JwtService::userId);
     }
 
     public Optional<String> extractEmail(String token) {
+        return webClaims(token).map(Claims::getSubject);
+    }
+
+    private Optional<Claims> webClaims(String token) {
         return validateAndGetClaims(token)
-                .map(Claims::getSubject);
+                .filter(claims -> claims.getAudience() == null);
+    }
+
+    private static Long userId(Claims claims) {
+        return claims.get("userId") instanceof Number id ? id.longValue() : null;
     }
 }

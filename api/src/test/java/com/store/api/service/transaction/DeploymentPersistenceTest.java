@@ -210,6 +210,61 @@ class DeploymentPersistenceTest {
         service.processAndSave(entry);
     }
 
+    @Test void mcpTokenSeesOnlyItsOwnersMonthlyTotalsAndCannotAccessOtherRoutes() throws Exception {
+        User owner = user(), other = user();
+        try {
+            UserContext.setCurrentUser(owner);
+            captureForCard("mcp-income", "TARJETA_CREDITO_BCP", "0011", "100.10", FlowType.INCOME);
+            captureForCard("mcp-expense", "TARJETA_CREDITO_BCP", "0011", "24.99", FlowType.EXPENSE);
+            captureForCard("mcp-transfer", "TARJETA_CREDITO_BCP", "0011", "60.00", FlowType.INTERNAL_TRANSFER);
+            UserContext.setCurrentUser(other);
+            captureForCard("mcp-other-expense", "TARJETA_CREDITO_BCP", "0011", "500.00", FlowType.EXPENSE);
+        } finally {
+            UserContext.clear();
+        }
+
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(jwtAuthFilter).build();
+        String web = "Bearer " + jwt.generateToken(owner);
+        var issued = mvc.perform(post("/api/v1/mcp/token").header("Authorization", web))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andReturn().getResponse().getContentAsString();
+        String mcp = "Bearer " + JsonPath.parse(issued).read("$.token", String.class);
+        String monthly = "/api/v1/mcp/monthly-summary";
+
+        var dashboard = JsonPath.parse(mvc.perform(get("/api/v1/analytics/period")
+                        .header("Authorization", web).param("year", "2024").param("month", "10"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        var result = JsonPath.parse(mvc.perform(get(monthly).header("Authorization", mcp)
+                        .param("year", "2024").param("month", "10").param("userId", other.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.currency").value("PEN"))
+                .andExpect(jsonPath("$.monthlyIncome").value("100.10"))
+                .andExpect(jsonPath("$.monthlyExpense").value("24.99"))
+                .andExpect(jsonPath("$.internalTransfersAmount").value("60.00"))
+                .andExpect(jsonPath("$.topMerchants").doesNotExist())
+                .andReturn().getResponse().getContentAsString());
+        for (String field : List.of("$.monthlyIncome", "$.monthlyExpense", "$.internalTransfersAmount")) {
+            assertEquals(0, new BigDecimal(result.read(field, String.class))
+                    .compareTo(new BigDecimal(dashboard.read(field, Number.class).toString())));
+        }
+        for (String field : List.of("$.periodStart", "$.periodEnd")) {
+            assertEquals(dashboard.read(field, String.class), result.read(field, String.class));
+        }
+
+        mvc.perform(get(monthly).header("Authorization", web)).andExpect(status().isUnauthorized());
+        mvc.perform(get(monthly)).andExpect(status().isUnauthorized());
+        mvc.perform(get(monthly).header("Authorization", mcp).param("year", "2024").param("month", "13"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(monthly).header("Authorization", mcp).param("year", "9999").param("month", "12"))
+                .andExpect(status().is(422));
+        mvc.perform(post("/api/v1/mcp/token").header("Authorization", mcp)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/transactions").header("Authorization", mcp)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/transactions/manual").header("Authorization", mcp)).andExpect(status().isUnauthorized());
+    }
+
     @Test void analyticsAndMovementDetailsAgreeAtTheEndOfALeapMonth() throws Exception {
         User owner = user();
         var lastMicrosecond = LocalDateTime.of(2024, 2, 29, 23, 59, 59, 999_999_000);

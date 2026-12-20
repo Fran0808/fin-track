@@ -291,3 +291,8 @@ export interface DevicePairingInfo {
   serverUrl: string;
   qrPayload: string;
 }
+
+export interface McpAccessToken {
+  token: string;
+  expiresIn: number;
+}
