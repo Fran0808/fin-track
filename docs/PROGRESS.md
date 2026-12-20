@@ -17,6 +17,19 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: FinTrack MCP demo serves a monthly summary
+
+- December 20, Codex, branch `fintrack-mcp`. The local [MCP demo](../mcp/README.md)
+  exposes one read-only tool, `resumen_mensual`, over stdio. It returns a
+  synthetic October 2026 summary with exact PEN decimal strings and shows own
+  transfers separately from the net flow.
+- `npm test` in `mcp` compiled the TypeScript and passed the official-client
+  protocol test for tool discovery, the exact summary, invalid months and
+  months with no demo data.
+- The demo uses synthetic data and has no production connection. The next
+  feature is a read-only connection to the authenticated FinTrack period
+  analytics endpoint, followed by comparison with the panel for the same month.
+
 ## Current checkpoint: Merchant frequency ranks the full expense period
 
 - December 20, Codex, API and dashboard. Analysis returns separate lists of
