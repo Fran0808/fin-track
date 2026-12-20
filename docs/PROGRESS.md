@@ -1,6 +1,6 @@
 ﻿# Project progress
 
-Updated: December 12, 2026. This is the entry point for current work, not a release
+Updated: December 20, 2026. This is the entry point for current work, not a release
 history or a replacement for Git. Validate it against `git status` and the current
 diff before resuming; working copies can contain newer or unrelated changes.
 
@@ -16,6 +16,48 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Android capture | FinTrack 1.3.10 (23): provider-extension dispatch, release HTTPS, redirect protection and credential-backup exclusions; 83 JVM tests per debug/captureTest/release variant passed, APK metadata verified and `android-v1.3.10` published on GitHub Releases (`fintrack.apk`). Prior 1.3.2â€“1.3.9 reboot/Doze and cleanup evidence is retained in the detailed record. | Hosted CI for the latest commit, full lifecycle rerun, deployed HTTPS, real backup/transfer and physical/OEM acceptance remain. See [capture progress](android/capture-progress.md). |
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
+
+## Current checkpoint: Gmail imports movements in soles
+
+- December 20, Codex, verified locally. Completed the first project-review
+  fix. Gmail ingestion requires confirmed PEN before storing a movement.
+  Recognized receipts with another or missing currency leave the financial
+  ledger untouched and use the existing per-user processed marker so the
+  Gmail scan can continue. The sync response, dashboard and logs report the
+  number of omitted receipts without revealing receipt details.
+- A synthetic authenticated HTTP test reproduced both USD and PEN being
+  saved before the fix. With the fix, it verified the PEN-only total, the
+  omission count, scan advancement, retry deduplication and isolation between
+  two users. All 396 API tests and eight migrations passed on disposable
+  PostgreSQL. All 184 dashboard tests, lint and build passed. The compiled
+  dashboard showed the notice in Settings and the header at 1440 and 390 pixels
+  using synthetic responses.
+- Historical entries were left untouched. A follow-up audit needs receipt
+  evidence linked to the user. Deployment and live Gmail validation are
+  pending. The next project-review fix is the inclusive midnight cutoff in
+  Analytics.
+
+## Project review at 86d8264
+
+- December 20, Codex review of the API, dashboard and Android. The findings
+  below describe the reviewed revision.
+- Email ingestion discards the detected currency, so USD amounts enter the
+  same totals displayed as PEN. Address this first. Review how to identify
+  affected historical entries before changing stored financial data.
+- Analytics uses inclusive day and month cutoffs at nanosecond precision.
+  The installed PostgreSQL JDBC driver rounds them to the following midnight,
+  while the Movements month filter uses the last representable microsecond.
+- Synthetic dashboard checks reproduced two filter issues. Selecting an expense
+  week can keep an earlier income filter. Separate cards of the same channel
+  open the same Movements query. Merchant frequency reorders only the five
+  merchants selected by expense amount.
+- Dashboard lint, build and 182 tests passed. The first run hit one test
+  timeout. The isolated test file and a full run with four workers passed.
+  Vite reported a 513 kB minified JavaScript chunk. The API passed 392 tests
+  and eight migration checks against disposable PostgreSQL databases. Android
+  passed 105 JVM tests per variant (debug, captureTest and release), and debug
+  APK assembly succeeded. All 18 script
+  regression groups passed. Live Gmail, devices and hosted CI remain unverified.
 
 ## Current checkpoint: Supabase table access restricted in production
 

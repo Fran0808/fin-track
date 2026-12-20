@@ -35,6 +35,7 @@ function getPeriodDateRange(year: number, month: number) {
 export function useFinance(userId: number) {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [syncBatches, setSyncBatches] = useState(0);
+  const [lastSyncUnsupportedCurrencyCount, setLastSyncUnsupportedCurrencyCount] = useState(0);
   const [syncStatus, setSyncStatus] = useState<GoogleAuthStatus | null>(null);
   const [syncStatusUnavailable, setSyncStatusUnavailable] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -146,8 +147,9 @@ export function useFinance(userId: number) {
         try {
           setSyncBatches(0);
           setIsSyncing(true);
-          await api.syncEmails(controller.signal);
+          const batch = await api.syncEmails(controller.signal);
           if (!cancelled) {
+            setLastSyncUnsupportedCurrencyCount(batch.unsupportedCurrencyCount ?? 0);
             clearPeriodCache();
             await Promise.all([loadSummary(true), loadAnalytics(true), loadTransactions(true), loadRecent(true)]);
           }
@@ -185,15 +187,17 @@ export function useFinance(userId: number) {
     return () => clearInterval(interval);
   }, [loadSummary, loadAnalytics, loadTransactions, loadRecent, loadSyncStatus, isSyncing, userId]);
 
-  const triggerEmailSync = async (): Promise<Pick<EmailSyncResponse, 'status' | 'scannedCount' | 'savedCount'>> => {
+  const triggerEmailSync = async (): Promise<Pick<EmailSyncResponse, 'status' | 'scannedCount' | 'savedCount' | 'unsupportedCurrencyCount'>> => {
     if (!userId) throw new Error('Sesión no disponible');
     if (activeEmailSync.current) throw new Error('Ya hay una sincronización en curso.');
     const controller = new AbortController();
     activeEmailSync.current = controller;
     const { signal } = controller;
+    let unsupportedCurrencyCount = 0;
     try {
       setIsSyncing(true);
       setSyncBatches(0);
+      setLastSyncUnsupportedCurrencyCount(0);
       setSyncError(null);
       let scannedCount = 0;
       let savedCount = 0;
@@ -203,7 +207,8 @@ export function useFinance(userId: number) {
         signal.throwIfAborted();
         scannedCount += batch.scannedCount;
         savedCount += batch.savedCount;
-        if (batch.status !== 'CONTINUING') return { status: batch.status, scannedCount, savedCount };
+        unsupportedCurrencyCount += batch.unsupportedCurrencyCount ?? 0;
+        if (batch.status !== 'CONTINUING') return { status: batch.status, scannedCount, savedCount, unsupportedCurrencyCount };
         setSyncBatches(count => count + 1);
         await waitForNextEmailBatch(
           batch.scannedCount > 0 ? PROCESSED_BATCH_DELAY_MS : EMPTY_BATCH_DELAY_MS, signal,
@@ -215,6 +220,7 @@ export function useFinance(userId: number) {
       throw err;
     } finally {
       if (!signal.aborted) {
+        setLastSyncUnsupportedCurrencyCount(unsupportedCurrencyCount);
         clearPeriodCache();
         await Promise.all([loadSyncStatus(), loadSummary(true), loadAnalytics(true), loadTransactions(true), loadRecent(true)]);
       }
@@ -269,6 +275,7 @@ export function useFinance(userId: number) {
     refreshTransactions: loadTransactions,
     isSyncing,
     syncBatches,
+    lastSyncUnsupportedCurrencyCount,
     syncStatus,
     syncStatusUnavailable,
     error,

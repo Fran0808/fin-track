@@ -81,6 +81,12 @@ time at which the provider can be contacted again after a rate limit.
 `PAUSED` during an existing cooldown. The attempt that receives a Gmail limit
 still returns HTTP 429. `SUCCESS` indicates the current search is complete.
 A completed batch updates `lastSyncAttemptAt` and clears a prior failure.
+`unsupportedCurrencyCount` counts recognized receipts omitted in the current
+batch because their operation currency is unsupported or unconfirmed. These
+receipts count toward `scannedCount` and receive the usual per-user processed
+marker. They produce no movement or transaction response and allow the scan to
+advance. The dashboard totals this count across successful batch responses from
+one manual sync and assumes zero when an older API omits the field.
 `lastSuccessfulSyncAt` advances only after the whole search completes.
 Full success clears the failure and updates `lastSuccessfulSyncAt`; partial/failure
 preserves the last success. Both explicit and scheduled scans record these fields.

@@ -31,8 +31,9 @@ public class EmailSyncScheduler {
             UserContext.setCurrentUser(user);
             try {
                 emailIngestionService.syncEmailsIfIdle().ifPresent(response -> log.info(
-                        "Scheduled email sync completed: status={}, scanned={}, saved={}",
-                        response.getStatus(), response.getScannedCount(), response.getSavedCount()));
+                        "Scheduled email sync completed: status={}, scanned={}, saved={}, unsupportedCurrency={}",
+                        response.getStatus(), response.getScannedCount(), response.getSavedCount(),
+                        response.getUnsupportedCurrencyCount()));
             } catch (Exception e) {
                 log.warn("Scheduled email synchronization failed");
             } finally {

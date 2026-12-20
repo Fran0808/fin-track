@@ -279,8 +279,8 @@ it('continues an empty batch and paces subsequent downloads from a single click'
   vi.useFakeTimers();
   const sync = vi.spyOn(api, 'syncEmails')
     .mockResolvedValueOnce(emailBatch('CONTINUING'))
-    .mockResolvedValueOnce(emailBatch('CONTINUING', 20, 2))
-    .mockResolvedValueOnce(emailBatch('SUCCESS', 1, 1));
+    .mockResolvedValueOnce({ ...emailBatch('CONTINUING', 20, 2), unsupportedCurrencyCount: 3 })
+    .mockResolvedValueOnce({ ...emailBatch('SUCCESS', 2, 1), unsupportedCurrencyCount: 1 });
   const { result } = renderHook(() => useFinance(1));
   let outcome!: ReturnType<typeof result.current.triggerEmailSync>;
   await act(async () => { outcome = result.current.triggerEmailSync(); });
@@ -295,8 +295,9 @@ it('continues an empty batch and paces subsequent downloads from a single click'
   await act(async () => { await vi.advanceTimersByTimeAsync(14_999); });
   expect(sync).toHaveBeenCalledTimes(2);
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-  expect(await outcome).toEqual({ status: 'SUCCESS', scannedCount: 21, savedCount: 3 });
+  expect(await outcome).toEqual({ status: 'SUCCESS', scannedCount: 22, savedCount: 3, unsupportedCurrencyCount: 4 });
   expect(result.current.isSyncing).toBe(false);
+  expect(result.current.lastSyncUnsupportedCurrencyCount).toBe(4);
 });
 
 it('stops automatic continuation when the API says Gmail is paused', async () => {

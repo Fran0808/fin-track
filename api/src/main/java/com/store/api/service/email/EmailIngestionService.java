@@ -134,6 +134,7 @@ public class EmailIngestionService {
     private EmailSyncResponse response(SyncProgress progress, String status, String message) {
         return EmailSyncResponse.builder().status(status).scannedCount(progress.scanned)
                 .processedInBatch(progress.scanned).savedCount(progress.saved)
+                .unsupportedCurrencyCount(progress.unsupportedCurrency)
                 .transactions(progress.transactions).message(message).build();
     }
 
@@ -211,51 +212,55 @@ public class EmailIngestionService {
     private static class SyncProgress {
         int scanned;
         int saved;
+        int unsupportedCurrency;
         int errors;
         final List<TransactionResponse> transactions = new ArrayList<>();
     }
 
     private void processMessage(EmailMessageDto msg, SyncProgress progress) {
-            progress.scanned++;
-            try {
-                Optional<ParsedEmailTransaction> parsedOpt = parserDispatcher.dispatchAndParse(
-                        msg.getFrom(),
-                        msg.getSubject(),
-                        msg.getBody(),
-                        msg.getSentDate()
-                );
+        progress.scanned++;
+        try {
+            ParsedEmailTransaction parsed = parserDispatcher.dispatchAndParse(
+                    msg.getFrom(), msg.getSubject(), msg.getBody(), msg.getSentDate()).orElse(null);
 
-                if (parsedOpt.isPresent()) {
-                    ParsedEmailTransaction parsed = parsedOpt.get();
-                    TransactionSyncRequest req = new TransactionSyncRequest();
-                    req.setAmount(parsed.getAmount());
-                    req.setFlowType(parsed.getFlowType());
-                    req.setOperationType(parsed.getOperationType());
-                    req.setContactName(parsed.getMerchantName());
-                    req.setChannel(parsed.getChannel());
-                    req.setCardLast4(parsed.getCardLast4());
-                    req.setTransactionDate(parsed.getTransactionDate());
-                    req.setTransactionHash(parsed.getTransactionHash());
-                    String rawBody = parsed.getRawBody();
-                    req.setRawNotificationText(rawBody == null ? null : rawBody.substring(0,
-                            Math.min(rawBody.length(), TransactionSyncRequest.MAX_RAW_TEXT_LENGTH)));
+            // The ledger stores amounts in soles without a per-movement currency.
+            boolean unsupportedCurrency = parsed != null && !"PEN".equals(parsed.getCurrency());
+            if (parsed != null && !unsupportedCurrency) {
+                progress.transactions.add(saveParsedTransaction(parsed));
+                progress.saved++;
+            }
 
-                    TransactionResponse saved = transactionService.processEmailAndSave(req, parsed.getReceiptReference());
-                    progress.transactions.add(saved);
-                    progress.saved++;
-                }
-
-                if (msg.getMessageId() != null && !processedEmailRepository.existsById(processedKey(msg.getMessageId()))) {
+            if (msg.getMessageId() != null) {
+                String messageId = processedKey(msg.getMessageId());
+                if (!processedEmailRepository.existsById(messageId)) {
                     processedEmailRepository.save(ProcessedEmailMessage.builder()
-                            .messageId(processedKey(msg.getMessageId()))
+                            .messageId(messageId)
                             .user(UserContext.requireCurrentUser())
                             .internalDateMs(msg.getInternalDateMs())
                             .build());
                 }
-            } catch (Exception ex) {
-                progress.errors++;
-                log.warn("An email message could not be processed");
             }
+            if (unsupportedCurrency) progress.unsupportedCurrency++;
+        } catch (Exception ex) {
+            progress.errors++;
+            log.warn("An email message could not be processed");
+        }
+    }
+
+    private TransactionResponse saveParsedTransaction(ParsedEmailTransaction parsed) {
+        TransactionSyncRequest request = new TransactionSyncRequest();
+        request.setAmount(parsed.getAmount());
+        request.setFlowType(parsed.getFlowType());
+        request.setOperationType(parsed.getOperationType());
+        request.setContactName(parsed.getMerchantName());
+        request.setChannel(parsed.getChannel());
+        request.setCardLast4(parsed.getCardLast4());
+        request.setTransactionDate(parsed.getTransactionDate());
+        request.setTransactionHash(parsed.getTransactionHash());
+        String rawBody = parsed.getRawBody();
+        request.setRawNotificationText(rawBody == null ? null : rawBody.substring(0,
+                Math.min(rawBody.length(), TransactionSyncRequest.MAX_RAW_TEXT_LENGTH)));
+        return transactionService.processEmailAndSave(request, parsed.getReceiptReference());
     }
 
     private String processedKey(String messageId) {

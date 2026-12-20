@@ -17,7 +17,7 @@ interface SettingsViewProps {
   googleStatus: GoogleAuthStatus | null;
   statusUnavailable: boolean;
   syncing: boolean;
-  onSync: () => Promise<Pick<EmailSyncResponse, 'status' | 'scannedCount' | 'savedCount'>>;
+  onSync: () => Promise<Pick<EmailSyncResponse, 'status' | 'scannedCount' | 'savedCount' | 'unsupportedCurrencyCount'>>;
   onStatusRefresh: () => Promise<void>;
   onOpenPairing: () => void;
 }
@@ -62,22 +62,26 @@ export function SettingsView({
     setFeedback(null);
     try {
       const result = await onSync();
+      const omitted = result.unsupportedCurrencyCount ?? 0;
+      const currencyNotice = omitted > 0
+        ? ` ${omitted === 1 ? 'Se omitió 1 comprobante' : `Se omitieron ${omitted} comprobantes`} porque FinTrack solo importa movimientos en soles.`
+        : '';
       if (result.status === 'CONTINUING' || result.status === 'PAUSED') {
-        setFeedback({ type: 'success', message: result.status === 'CONTINUING'
+        const message = result.status === 'CONTINUING'
           ? (result.scannedCount === 0
             ? 'Avance guardado. Esta tanda no encontró correos nuevos. Quedan correos por revisar.'
             : `Avance guardado. Correos revisados en esta tanda: ${result.scannedCount}. Movimientos guardados: ${result.savedCount}. Quedan correos por revisar.`)
-          : 'Gmail está en pausa. El avance se conserva para el siguiente intento.' });
+          : 'Gmail está en pausa. El avance se conserva para el siguiente intento.';
+        setFeedback({ type: 'success', message: message + currencyNotice });
         return;
       }
-      setFeedback({
-        type: result.status === 'PARTIAL' ? 'error' : 'success',
-        message: result.status === 'PARTIAL'
-          ? `Sincronización incompleta: ${result.savedCount} movimientos guardados; algunos correos no pudieron procesarse. Reintenta la sincronización.`
-          : result.savedCount > 0
+      const partial = result.status === 'PARTIAL';
+      const message = partial
+        ? `Sincronización incompleta: ${result.savedCount} movimientos guardados; algunos correos no pudieron procesarse. Reintenta la sincronización.`
+        : result.savedCount > 0
           ? `Sincronización completa: ${result.savedCount} movimientos nuevos.`
-          : 'Sincronización completa. No se encontraron movimientos nuevos.',
-      });
+          : 'Sincronización completa. No se guardaron movimientos nuevos.';
+      setFeedback({ type: partial ? 'error' : 'success', message: message + currencyNotice });
     } catch (error) {
       setFeedback({
         type: 'error',
@@ -178,7 +182,7 @@ export function SettingsView({
 
           <div className="flex flex-1 flex-col p-5 sm:p-6">
             <p className="text-sm leading-6 text-muted">
-              FinTrack lee comprobantes bancarios compatibles para registrar tus movimientos. No utiliza esta conexión para calcular saldos.
+              FinTrack importa movimientos en soles a partir de comprobantes bancarios compatibles.
             </p>
 
             <dl className="mt-5 divide-y divide-line rounded-xl border border-line bg-canvas/50 px-4 text-sm">

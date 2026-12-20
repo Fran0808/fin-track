@@ -245,6 +245,7 @@ export interface EmailSyncResponse {
   scannedCount: number;
   processedInBatch: number;
   savedCount: number;
+  unsupportedCurrencyCount?: number;
   transactions: Transaction[];
   message: string;
 }

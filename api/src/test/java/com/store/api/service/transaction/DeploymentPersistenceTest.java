@@ -1,23 +1,40 @@
 package com.store.api.service.transaction;
 
+import com.store.api.config.security.JwtAuthFilter;
 import com.store.api.config.security.UserContext;
+import com.store.api.model.dto.email.EmailMessageDto;
 import com.store.api.model.dto.transaction.TransactionSyncRequest;
+import com.store.api.model.entity.GoogleOAuthToken;
 import com.store.api.model.entity.User;
 import com.store.api.model.enums.FlowType;
 import com.store.api.repository.RawNotificationRepository;
 import com.store.api.repository.TransactionRepository;
 import com.store.api.repository.UserRepository;
+import com.store.api.service.auth.JwtService;
+import com.store.api.service.email.client.GmailApiClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Initialization deliberately fails if application tables already exist.
 @EnabledIfEnvironmentVariable(named = "DEPLOYMENT_TEST_DATABASE_URL",
@@ -51,6 +68,60 @@ class DeploymentPersistenceTest {
     @Autowired com.store.api.repository.CategoryRepository categories;
     @Autowired com.store.api.repository.ClassificationRuleRepository rules;
     @Autowired com.store.api.service.category.RuleHistoryService ruleHistory;
+    @Autowired JwtService jwt;
+    @Autowired JwtAuthFilter jwtAuthFilter;
+    @Autowired WebApplicationContext webContext;
+    @MockitoBean GmailApiClient gmail;
+
+    @Test void gmailImportsOnlySolesAndTracksSkippedReceiptsPerUser() throws Exception {
+        User owner = user(), other = user();
+        for (User user : List.of(owner, other)) {
+            googleTokens.saveAndFlush(GoogleOAuthToken.builder().user(user)
+                    .email(user.getEmail()).accessToken("synthetic-access-token")
+                    .expiresAt(LocalDateTime.now().plusHours(1)).build());
+        }
+        String subject = "Aviso de operación: Consumo con Tarjeta de Débito";
+        var sentDate = LocalDateTime.of(2026, 10, 1, 12, 0);
+        var usd = EmailMessageDto.builder().messageId("synthetic-bcp-usd").from("avisos@bcp.com.pe")
+                .subject(subject).sentDate(sentDate).internalDateMs(1790874000000L)
+                .body("Tarjeta débito **** 1234 Monto: US$ 50.00 Comercio: TIENDA EJEMPLO Número de operación: 12345678")
+                .build();
+        var pen = EmailMessageDto.builder().messageId("synthetic-bcp-pen").from("avisos@bcp.com.pe")
+                .subject(subject).sentDate(sentDate).internalDateMs(1790874000000L)
+                .body("Tarjeta débito **** 1234 Monto: S/ 20.75 Comercio: TIENDA EJEMPLO Número de operación: 87654321")
+                .build();
+        doAnswer(invocation -> {
+            Predicate<String> processed = invocation.getArgument(3);
+            Consumer<EmailMessageDto> receive = invocation.getArgument(4);
+            for (var message : List.of(usd, pen)) {
+                if (!processed.test(message.getMessageId())) receive.accept(message);
+            }
+            invocation.<GmailApiClient.Scan>getArgument(5).pageComplete().test(null);
+            return null;
+        }).when(gmail).visitFinancialEmails(anyString(), anyInt(), nullable(Long.class), any(), any(), any());
+
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(jwtAuthFilter).build();
+        String authorization = "Bearer " + jwt.generateToken(owner);
+        mvc.perform(post("/api/v1/emails/sync")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(gmail);
+        mvc.perform(post("/api/v1/emails/sync").header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.scannedCount").value(2)).andExpect(jsonPath("$.savedCount").value(1))
+                .andExpect(jsonPath("$.unsupportedCurrencyCount").value(1))
+                .andExpect(jsonPath("$.transactions[0].amount").value(20.75));
+        mvc.perform(get("/api/v1/analytics/summary").header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalExpense").value(20.75))
+                .andExpect(jsonPath("$.totalTransactions").value(1));
+        mvc.perform(post("/api/v1/emails/sync").header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scannedCount").value(0))
+                .andExpect(jsonPath("$.savedCount").value(0)).andExpect(jsonPath("$.unsupportedCurrencyCount").value(0));
+        mvc.perform(post("/api/v1/emails/sync").header("Authorization", "Bearer " + jwt.generateToken(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scannedCount").value(2))
+                .andExpect(jsonPath("$.savedCount").value(1)).andExpect(jsonPath("$.unsupportedCurrencyCount").value(1));
+        var completed = googleTokens.findByUserId(owner.getId()).orElseThrow();
+        assertNotNull(completed.getLastSyncedInternalDate());
+        assertFalse(completed.getLastSyncFailed());
+    }
 
     @Test void listsOnlyTheOwnersPaymentChannelsAndUsesTheirMetadataInTheLedger() {
         User owner = user(), other = user();

@@ -17,6 +17,7 @@ public class EmailSyncResponse {
     private int scannedCount;
     private int processedInBatch;
     private int savedCount;
+    private int unsupportedCurrencyCount;
     private List<TransactionResponse> transactions;
     private String message;
 }

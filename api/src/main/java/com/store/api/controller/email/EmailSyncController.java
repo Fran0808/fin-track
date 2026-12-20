@@ -29,8 +29,8 @@ public class EmailSyncController {
     @PostMapping("/sync")
     public ResponseEntity<EmailSyncResponse> syncEmails() {
         EmailSyncResponse result = emailIngestionService.syncEmails();
-        log.info("Manual email sync: status={}, scanned={}, saved={}",
-                result.getStatus(), result.getScannedCount(), result.getSavedCount());
+        log.info("Manual email sync: status={}, scanned={}, saved={}, unsupportedCurrency={}",
+                result.getStatus(), result.getScannedCount(), result.getSavedCount(), result.getUnsupportedCurrencyCount());
         return ResponseEntity.ok(result);
     }
 

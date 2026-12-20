@@ -31,6 +31,11 @@ backend's saved page. The independent scheduled sync remains configurable
 through `GMAIL_SYNC_ENABLED`.
 | `UNKNOWN` / absent / future code | Cause unavailable; retry and request a connection review if persistent. Do not guess an authentication failure. |
 
+Gmail imports recognized receipts in soles. The dashboard shows a count when
+the current sync omits receipts in another or unconfirmed currency. Scheduled
+sync logs include the per-batch count without receipt details. The omission
+leaves the original message in Gmail and allows the scan to progress.
+
 Scheduled and explicit scans share the same diagnostics path and only one scan
 per user runs on an API instance. Logs include the HTTP status and a recognized
 Google reason from a fixed list. Unknown reasons use a fixed placeholder. Partial ingestion

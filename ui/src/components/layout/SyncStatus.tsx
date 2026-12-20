@@ -7,6 +7,7 @@ interface SyncStatusProps {
   unavailable: boolean;
   syncing: boolean;
   completedBatches?: number;
+  unsupportedCurrencyCount?: number;
   onSync: () => void;
 }
 
@@ -19,7 +20,7 @@ function formatSyncDate(value: string, showSeconds = false): string {
   }).format(date);
 }
 
-export function SyncStatus({ status, unavailable, syncing, completedBatches = 0, onSync }: SyncStatusProps) {
+export function SyncStatus({ status, unavailable, syncing, completedBatches = 0, unsupportedCurrencyCount = 0, onSync }: SyncStatusProps) {
   const connected = status?.connected ?? false;
   const state = emailSyncState(status);
   const failed = state === 'failed';
@@ -64,6 +65,11 @@ export function SyncStatus({ status, unavailable, syncing, completedBatches = 0,
         )}
         {!unavailable && !syncing && connected && !paused && !lastBatch && status?.lastSuccessfulSyncAt && (
           <p className="text-[11px] text-muted">Última correcta: {formatSyncDate(status.lastSuccessfulSyncAt)}</p>
+        )}
+        {!syncing && connected && unsupportedCurrencyCount > 0 && (
+          <p className="text-[11px] text-muted">
+            {unsupportedCurrencyCount} {unsupportedCurrencyCount === 1 ? 'comprobante omitido' : 'comprobantes omitidos'} por moneda
+          </p>
         )}
       </div>
       {connected && (

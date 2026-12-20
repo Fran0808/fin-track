@@ -56,6 +56,13 @@ it('reports how many new movements were saved after a manual sync', async () => 
   expect(props.onSync).toHaveBeenCalledOnce();
 });
 
+it('explains when a non-PEN receipt was omitted without marking the sync as failed', async () => {
+  renderSettings({ onSync: vi.fn().mockResolvedValue({ ...syncResult, savedCount: 0, unsupportedCurrencyCount: 1 }) });
+  fireEvent.click(screen.getByRole('button', { name: 'Sincronizar ahora' }));
+  expect(await screen.findByText(/Se omitió 1 comprobante porque FinTrack solo importa movimientos en soles/)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('disconnects Gmail only after confirmation and refreshes its status', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   const disconnect = vi.spyOn(api, 'disconnectGoogle').mockResolvedValue(undefined);

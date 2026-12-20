@@ -72,6 +72,14 @@ it('shows progress next to the Gmail controls even when the batch finds nothing 
   expect(screen.queryByText(/Sincronización completa/)).toBeNull();
 });
 
+it('shows the currency omissions from the last dashboard sync in the header', () => {
+  const { rerender } = render(<SyncStatus status={base} unavailable={false} syncing={false}
+    unsupportedCurrencyCount={2} onSync={vi.fn()} />);
+  expect(screen.getByText('2 comprobantes omitidos por moneda')).toBeTruthy();
+  rerender(<SyncStatus status={base} unavailable={false} syncing={true} onSync={vi.fn()} />);
+  expect(screen.queryByText(/omitidos por moneda/)).toBeNull();
+});
+
 it('hides stale advice when email status is unavailable but keeps phone reception independent', async () => {
   vi.mocked(api.getPhoneReceptionStatus).mockResolvedValue({ lastReceivedAt: '2026-10-27T12:00:00Z' });
   const refresh = settings({ ...base, lastSyncFailureCode: 'AUTH_REQUIRED' }, true);

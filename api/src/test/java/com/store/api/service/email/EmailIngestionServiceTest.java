@@ -23,6 +23,9 @@ import com.store.api.model.entity.User;
 import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -136,7 +139,7 @@ class EmailIngestionServiceTest {
         when(googleOAuthService.getValidAccessToken()).thenReturn(Optional.of("synthetic-token"));
         stubGmail(null, List.of(EmailMessageDto.builder().messageId("normalized-operation").body("Synthetic confirmation").build()));
         when(parserDispatcher.dispatchAndParse(any(), any(), any(), any())).thenReturn(Optional.of(
-                ParsedEmailTransaction.builder().amount(new BigDecimal("81.25")).flowType(FlowType.INTERNAL_TRANSFER)
+                ParsedEmailTransaction.builder().amount(new BigDecimal("81.25")).currency("PEN").flowType(FlowType.INTERNAL_TRANSFER)
                         .operationType(com.store.api.model.enums.OperationType.OWN_CARD_PAYMENT)
                         .merchantName("Reference only").channel("EXAMPLE_WALLET").operationNumber("LEGACY-IDENTITY").receiptReference("SYNTHETIC-123")
                         .transactionDate(LocalDateTime.of(2026, 1, 1, 12, 0)).transactionHash("normalized-hash").build()));
@@ -181,7 +184,7 @@ class EmailIngestionServiceTest {
         when(googleOAuthService.getValidAccessToken()).thenReturn(Optional.of("synthetic-token"));
         stubGmail(null, List.of(EmailMessageDto.builder().messageId("large-template").body(body).build()));
         when(parserDispatcher.dispatchAndParse(any(), any(), any(), any())).thenReturn(Optional.of(
-                ParsedEmailTransaction.builder().amount(new BigDecimal("2.30")).flowType(FlowType.EXPENSE)
+                ParsedEmailTransaction.builder().amount(new BigDecimal("2.30")).currency("PEN").flowType(FlowType.EXPENSE)
                         .merchantName("Example").transactionDate(LocalDateTime.of(2026, 10, 1, 12, 0))
                         .transactionHash("full-body-hash").rawBody(body).build()));
         when(transactionService.processEmailAndSave(any(), nullable(String.class))).thenReturn(TransactionResponse.builder().id(1L).build());
@@ -210,6 +213,7 @@ class EmailIngestionServiceTest {
 
         ParsedEmailTransaction parsedTx = ParsedEmailTransaction.builder()
                 .amount(new BigDecimal("15.00"))
+                .currency("PEN")
                 .flowType(FlowType.EXPENSE)
                 .merchantName("COMERCIO MOCK")
                 .channel("YAPE")
@@ -233,6 +237,27 @@ class EmailIngestionServiceTest {
         verify(processedEmailRepository, times(1)).save(any());
         verify(googleOAuthService).saveGmailScan(any(), any(), anyLong());
         verify(googleOAuthService).recordSyncResult(true, null);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "EUR")
+    void recordsAnOmissionWhenTheParserCannotConfirmSoles(String currency) {
+        when(googleOAuthService.getValidAccessToken()).thenReturn(Optional.of("synthetic-token"));
+        stubGmail(null, List.of(EmailMessageDto.builder().messageId("unsupported-currency").build()));
+        when(parserDispatcher.dispatchAndParse(any(), any(), any(), any())).thenReturn(Optional.of(
+                ParsedEmailTransaction.builder().amount(new BigDecimal("27.50")).currency(currency)
+                        .flowType(FlowType.INCOME).build()));
+
+        EmailSyncResponse response = emailIngestionService.syncEmails();
+
+        assertEquals("SUCCESS", response.getStatus());
+        assertEquals(1, response.getScannedCount());
+        assertEquals(0, response.getSavedCount());
+        assertEquals(1, response.getUnsupportedCurrencyCount());
+        verifyNoInteractions(transactionService);
+        verify(processedEmailRepository).save(argThat(message -> message.getUser().getId() == 42L));
+        verify(googleOAuthService).saveGmailScan(any(), any(), anyLong());
     }
 
     @Test

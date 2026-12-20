@@ -48,11 +48,17 @@ Displayed percentages are rounded to one decimal and may not sum to exactly 100.
 - Reject conflicting evidence rather than silently assuming an expense.
 - Java and Kotlin calculations use `BigDecimal`; persistence currently uses `NUMERIC(10,2)`.
 
-The request and stored transaction currently have no currency field. Some email
-parsers identify a currency internally, but that value is not carried into the
-persisted transaction contract. Multi-currency accounting is therefore not an
-implemented capability; fixing transport and display requires an explicit contract
-change. Do not add currency conversion or claim currency-aware totals incidentally.
+The transaction contract stores amounts in soles (PEN) without a currency field.
+Email parsers identify the operation currency from the receipt. Email ingestion
+requires confirmed PEN before writing a movement, across expenses, income and
+internal transfers. A recognized receipt with another or unknown currency is
+counted as omitted and marked as processed for the current user. The scan can
+continue and the original message stays in Gmail.
+
+Historical email movements predating this check may include foreign currency.
+Their amounts and hashes cannot identify the original currency. Any historical
+review needs the receipt or its saved capture evidence, when available. Supporting
+separate currencies or conversion requires an explicit accounting contract.
 
 The `Tarjetas y cuentas` (`FinancialInstrument`) catalog is [retired](financial-instruments.md);
 automatic `channel` and `cardLast4` detection remains active without changing amounts,

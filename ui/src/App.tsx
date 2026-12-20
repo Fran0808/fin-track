@@ -55,6 +55,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
     syncStatusUnavailable,
     isSyncing,
     syncBatches,
+    lastSyncUnsupportedCurrencyCount,
     triggerEmailSync,
     refreshSyncStatus,
     error,
@@ -138,6 +139,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
                 <span className="hidden xl:inline">Vinculación móvil</span>
               </button>
               <SyncStatus status={syncStatus} unavailable={syncStatusUnavailable} syncing={isSyncing} completedBatches={syncBatches}
+                unsupportedCurrencyCount={lastSyncUnsupportedCurrencyCount}
                 onSync={() => { void triggerEmailSync().catch(() => {}); }} />
               <div
                 className={`flex items-center overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out ${
