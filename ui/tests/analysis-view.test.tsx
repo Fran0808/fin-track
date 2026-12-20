@@ -81,26 +81,47 @@ it('distinguishes loading, empty data and an older API', () => {
   expect(screen.getByRole('alert').textContent).toContain('API actualizada');
 });
 
-it('sorts top merchants by amount or frequency and renders proportional bars', () => {
+const expensiveMerchants = [200, 180, 160, 140, 120].map((totalAmount, index) => ({
+  merchantName: `Tienda ${index + 1}`, totalAmount, percentage: 100 * totalAmount / 805, transactionCount: 1,
+}));
+
+it('uses the frequency ranking from the full period and opens the matching merchant', () => {
+  const onSelectMerchant = vi.fn();
+  const frequentMerchant = { merchantName: 'Cafetería Diaria', totalAmount: 5, percentage: 0.6, transactionCount: 5 };
   render(
     <MyMoneyView
       analytics={{
         ...analytics,
-        topMerchants: [
-          { merchantName: 'Tienda Cara', totalAmount: 200, percentage: 80, transactionCount: 1 },
-          { merchantName: 'Cafetería Diaria', totalAmount: 50, percentage: 20, transactionCount: 6 },
-        ],
+        monthlyExpense: 805,
+        topMerchants: expensiveMerchants,
+        topMerchantsByFrequency: [frequentMerchant, ...expensiveMerchants.slice(0, 4)],
       }}
       loading={false}
       selectedYear={2026}
       selectedMonth={1}
+      onSelectMerchant={onSelectMerchant}
     />
   );
 
   const section = screen.getByRole('region', { name: '¿Dónde gastaste más?' });
-  expect(within(section).getAllByTestId('merchant-bar-fill').length).toBe(2);
-  expect(within(section).getAllByRole('listitem')[0].textContent).toContain('Tienda Cara');
+  expect(within(section).getAllByTestId('merchant-bar-fill')).toHaveLength(5);
+  expect(within(section).getAllByRole('listitem')[0].textContent).toContain('Tienda 1');
+  expect(within(section).queryByText('Cafetería Diaria')).toBeNull();
 
   fireEvent.click(within(section).getByRole('button', { name: 'Frecuencia' }));
-  expect(within(section).getAllByRole('listitem')[0].textContent).toContain('Cafetería Diaria');
+  const [first] = within(section).getAllByRole('listitem');
+  expect(within(first).getByTestId('merchant-bar-fill').style.width).toBe('100%');
+  expect(within(first).getByText('5 consumos · 0.6% del gasto')).toBeTruthy();
+  fireEvent.click(within(first).getByRole('button', { name: 'Ver movimientos de Cafetería Diaria' }));
+  expect(onSelectMerchant).toHaveBeenCalledWith('Cafetería Diaria');
+  fireEvent.click(within(section).getByRole('button', { name: 'Monto' }));
+  expect(within(section).queryByText('Cafetería Diaria')).toBeNull();
+});
+
+it('keeps the amount ranking available when an older API omits frequency data', () => {
+  render(<MyMoneyView analytics={{ ...analytics, topMerchants: expensiveMerchants }}
+    loading={false} selectedYear={2026} selectedMonth={1} />);
+  const section = screen.getByRole('region', { name: '¿Dónde gastaste más?' });
+  expect(within(section).getAllByRole('listitem')).toHaveLength(5);
+  expect(within(section).queryByRole('button', { name: 'Frecuencia' })).toBeNull();
 });

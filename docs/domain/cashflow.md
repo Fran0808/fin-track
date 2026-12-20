@@ -28,10 +28,12 @@ flow and does not mean that a movement is excluded from expenses. Historical row
 Own-card BCP email hashes retain their legacy pre-fix flow input so reprocessing
 cannot create a second movement.
 
-Analysis ranks its top five merchants by total recorded expense descending,
-then by operation count descending and merchant name ascending for ties. The
-ranking is selected after aggregating all expenses in the authenticated user's
-selected period. Income and internal transfers never enter this ranking.
+Analysis ranks up to five merchants in each view after aggregating all active
+expenses in the authenticated user's selected period. The amount ranking sorts
+by total expense descending, then by expense count descending. The frequency
+ranking sorts by expense count descending, then by total expense descending.
+Both use exact merchant names for grouping and sort by name ascending for the
+final tie-break. Each merchant's percentage uses total period expenses.
 
 Analysis also groups every expense by trimmed category name, merging null/blank
 names into the uncategorized group. All groups, including historical categories,

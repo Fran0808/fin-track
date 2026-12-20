@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.store.api.config.security.UserContext;
@@ -52,7 +53,7 @@ public class AnalyticsService {
                 .build();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PeriodAnalyticsResponse getPeriodAnalytics(Integer year, Integer month) {
         User currentUser = UserContext.requireCurrentUser();
         Long userId = currentUser.getId();
@@ -179,25 +180,9 @@ public class AnalyticsService {
                             .amount(amount).percentage(percentage).count(((Number) row[2]).longValue()).build();
                 }).toList();
 
-        List<Object[]> rawMerchants = transactionRepository.findTopMerchants(startOfMonth, visibleEnd, userId);
-        List<PeriodAnalyticsResponse.TopMerchantDto> topMerchantsList = new ArrayList<>();
-
-        for (Object[] row : rawMerchants) {
-            String merchantName = (String) row[0];
-            BigDecimal amount = (BigDecimal) row[1];
-            long count = ((Number) row[2]).longValue();
-
-            double percentage = monthlyExpense.compareTo(BigDecimal.ZERO) > 0
-                    ? amount.divide(monthlyExpense, 4, RoundingMode.HALF_UP).doubleValue() * 100
-                    : 0.0;
-
-            topMerchantsList.add(PeriodAnalyticsResponse.TopMerchantDto.builder()
-                    .merchantName(merchantName)
-                    .totalAmount(amount)
-                    .transactionCount(count)
-                    .percentage(Math.round(percentage * 10.0) / 10.0)
-                    .build());
-        }
+        var topMerchants = mapMerchants(transactionRepository.findTopMerchants(startOfMonth, visibleEnd, userId), monthlyExpense);
+        var topMerchantsByFrequency = mapMerchants(
+                transactionRepository.findMostFrequentMerchants(startOfMonth, visibleEnd, userId), monthlyExpense);
 
         return PeriodAnalyticsResponse.builder()
                 .periodName(targetYearMonth.getMonth().name())
@@ -223,8 +208,24 @@ public class AnalyticsService {
                 .topChannelAmount(topChannelAmount)
                 .topChannelPercentage(topChannelPercentage)
                 .channelBreakdown(breakdownList)
-                .topMerchants(topMerchantsList)
+                .topMerchants(topMerchants)
+                .topMerchantsByFrequency(topMerchantsByFrequency)
                 .categoryBreakdown(categoryBreakdown)
                 .build();
+    }
+
+    private List<PeriodAnalyticsResponse.TopMerchantDto> mapMerchants(List<Object[]> rows, BigDecimal monthlyExpense) {
+        return rows.stream().map(row -> {
+            BigDecimal amount = (BigDecimal) row[1];
+            double percentage = monthlyExpense.signum() > 0
+                    ? amount.divide(monthlyExpense, 4, RoundingMode.HALF_UP).doubleValue() * 100
+                    : 0.0;
+            return PeriodAnalyticsResponse.TopMerchantDto.builder()
+                    .merchantName((String) row[0])
+                    .totalAmount(amount)
+                    .transactionCount(((Number) row[2]).longValue())
+                    .percentage(Math.round(percentage * 10.0) / 10.0)
+                    .build();
+        }).toList();
     }
 }

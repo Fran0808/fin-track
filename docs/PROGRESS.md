@@ -17,6 +17,21 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Merchant frequency ranks the full expense period
+
+- December 20, Codex, API and dashboard. Analysis returns separate lists of
+  up to five merchants by amount and by frequency. Both rank active expenses
+  in the authenticated user's selected period. The amount ranking remains
+  available on an older API that omits the frequency field.
+- PostgreSQL and dashboard regressions cover a merchant outside the amount
+  ranking that leads by frequency. The API test also verifies ties, the share
+  of period spending, and exclusion of other users, other periods, income
+  and internal transfers. All 400 API tests and eight migration checks passed
+  on disposable PostgreSQL. All 189 dashboard tests, lint and build passed.
+- The automatic approval review could not launch the planned Chrome check
+  because the usage limit was reached. Browser verification and deployment
+  remain pending.
+
 ## Current checkpoint: Payment groups open their matching expenses
 
 - December 20, Codex, dashboard and API. Selecting a group in `Medios de pago`
@@ -33,8 +48,7 @@ See [README](../README.md), [architecture](architecture/overview.md) and
   channel and suffix. It covered leading zeros, historical spacing and case,
   missing suffixes, different flows and another user's card. All 399 API
   tests and eight migration checks passed. The API and dashboard update are
-  verified locally and await deployment together. The next project-review fix
-  is making the merchant frequency ranking use the full period.
+  verified locally and await deployment together.
 
 ## Current checkpoint: Weekly analysis opens the matching expense movements
 

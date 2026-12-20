@@ -150,6 +150,10 @@ pagination starts at zero. The visible `Comercio` filter can be removed independ
 clearing all filters also restores the selected month. Paging and CSV retain the
 merchant/date scope. An older API lacking date bounds disables this shortcut.
 
+`Monto` and `Frecuencia` each show up to five merchants in Analysis. The API ranks
+each list from all recorded expenses in the selected period. The percentage
+shown for each merchant is its share of period expenses in either view.
+
 Category rows in Analysis also open their expenses, including `Sin categoría`.
 They retain the server's analysis dates, reset conflicting filters and start at
 page zero. The visible category-group filter can be removed; paging/CSV keep it.

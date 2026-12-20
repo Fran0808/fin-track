@@ -41,6 +41,7 @@ public class PeriodAnalyticsResponse {
     private List<CategoryBreakdownDto> categoryBreakdown;
 
     private List<TopMerchantDto> topMerchants;
+    private List<TopMerchantDto> topMerchantsByFrequency;
 
     @Data
     @Builder

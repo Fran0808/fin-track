@@ -78,8 +78,23 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     List<Object[]> findExpenseBreakdownByCategory(@Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end, @Param("userId") Long userId);
 
-    @Query("SELECT t.contactName, COALESCE(SUM(t.amount), 0), COUNT(t) FROM Transaction t WHERE t.reconciledToId IS NULL AND t.flowType = 'EXPENSE' AND t.transactionDate >= :start AND t.transactionDate <= :end AND t.user.id = :userId GROUP BY t.contactName ORDER BY SUM(t.amount) DESC, COUNT(t) DESC, t.contactName ASC LIMIT 5")
+    String PERIOD_EXPENSES_BY_MERCHANT = """
+            SELECT t.contactName, COALESCE(SUM(t.amount), 0), COUNT(t)
+            FROM Transaction t
+            WHERE t.reconciledToId IS NULL AND t.flowType = 'EXPENSE'
+                AND t.transactionDate >= :start AND t.transactionDate <= :end AND t.user.id = :userId
+            GROUP BY t.contactName
+            """;
+
+    @Query(PERIOD_EXPENSES_BY_MERCHANT + " ORDER BY SUM(t.amount) DESC, COUNT(t) DESC, t.contactName ASC LIMIT 5")
     List<Object[]> findTopMerchants(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("userId") Long userId
+    );
+
+    @Query(PERIOD_EXPENSES_BY_MERCHANT + " ORDER BY COUNT(t) DESC, SUM(t.amount) DESC, t.contactName ASC LIMIT 5")
+    List<Object[]> findMostFrequentMerchants(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("userId") Long userId

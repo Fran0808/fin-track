@@ -23,12 +23,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.*;
@@ -77,6 +79,67 @@ class DeploymentPersistenceTest {
     @Autowired JwtAuthFilter jwtAuthFilter;
     @Autowired WebApplicationContext webContext;
     @MockitoBean GmailApiClient gmail;
+
+    @Test void ranksMerchantsByFrequencyAcrossTheWholeExpensePeriod() throws Exception {
+        record Merchant(String name, int count, String expenseAmount) {}
+        User owner = user(), other = user();
+        List<Merchant> merchants = List.of(
+                new Merchant("Tienda A", 1, "100.00"),
+                new Merchant("Tienda B", 1, "90.00"),
+                new Merchant("Tienda C", 1, "80.00"),
+                new Merchant("Tienda D", 1, "70.00"),
+                new Merchant("Tienda E", 1, "60.00"),
+                new Merchant("Cafeteria", 7, "1.00"),
+                new Merchant("Panaderia B", 3, "4.00"),
+                new Merchant("Panaderia A", 3, "4.00"),
+                new Merchant("Suministros", 3, "5.00"));
+        LocalDateTime inPeriod = LocalDateTime.of(2024, 10, 9, 12, 0);
+        List<TransactionSyncRequest> movements = new ArrayList<>();
+        for (var merchant : merchants) {
+            for (int i = 0; i < merchant.count(); i++) {
+                var expense = request(merchant.name() + "-" + i);
+                expense.setContactName(merchant.name());
+                expense.setAmount(new BigDecimal(merchant.expenseAmount()));
+                expense.setTransactionDate(inPeriod);
+                movements.add(expense);
+            }
+        }
+        var outside = request("outside-period");
+        outside.setAmount(new BigDecimal("999.00"));
+        outside.setTransactionDate(inPeriod.minusMonths(1));
+        movements.add(outside);
+        for (var flow : List.of(FlowType.INCOME, FlowType.INTERNAL_TRANSFER)) {
+            var nonExpense = request(flow.name());
+            nonExpense.setAmount(new BigDecimal("999.00"));
+            nonExpense.setFlowType(flow);
+            nonExpense.setTransactionDate(inPeriod);
+            movements.add(nonExpense);
+        }
+        try {
+            UserContext.setCurrentUser(owner);
+            service.processBatch(movements);
+            UserContext.setCurrentUser(other);
+            var foreignExpense = request("foreign-expense");
+            foreignExpense.setAmount(new BigDecimal("999.00"));
+            foreignExpense.setTransactionDate(inPeriod);
+            service.processAndSave(foreignExpense);
+        } finally {
+            UserContext.clear();
+        }
+
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(jwtAuthFilter).build();
+        mvc.perform(get("/api/v1/analytics/period").header("Authorization", "Bearer " + jwt.generateToken(owner))
+                        .param("year", "2024").param("month", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthlyExpense").value(446))
+                .andExpect(jsonPath("$.topMerchants[*].merchantName",
+                        contains("Tienda A", "Tienda B", "Tienda C", "Tienda D", "Tienda E")))
+                .andExpect(jsonPath("$.topMerchantsByFrequency[*].merchantName",
+                        contains("Cafeteria", "Suministros", "Panaderia A", "Panaderia B", "Tienda A")))
+                .andExpect(jsonPath("$.topMerchantsByFrequency[0].transactionCount").value(7))
+                .andExpect(jsonPath("$.topMerchantsByFrequency[0].totalAmount").value(7))
+                .andExpect(jsonPath("$.topMerchantsByFrequency[0].percentage").value(1.6));
+    }
 
     @Test void paymentBreakdownMatchesFilteredRowsTotalsAndCsvForEachCard() throws Exception {
         User owner = user(), other = user();

@@ -176,6 +176,14 @@ The payment breakdown groups expenses by normalized channel and card suffix.
 Spaces around a stored suffix are ignored. Missing and blank values form one
 group for each channel. The payment drill-down uses the same period bounds.
 
+`topMerchants` ranks up to five merchants by expense amount.
+`topMerchantsByFrequency` ranks up to five by expense count. Each ranking
+uses every active expense in the requested period and breaks ties by the other
+metric descending, then merchant name ascending. Both expose the same fields
+and use total period expenses as the percentage denominator. Empty periods
+return empty arrays. The dashboard shows the amount ranking when an older
+API omits `topMerchantsByFrequency`.
+
 `previousPeriodStart`/`previousPeriodEnd` use the same precision for the previous
 month. Current months stop at the matching day available in that month, while
 closed months compare complete months. For shorter months, the comparison ends

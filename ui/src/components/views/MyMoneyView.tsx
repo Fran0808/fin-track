@@ -22,14 +22,11 @@ export function MyMoneyView({ analytics, loading, selectedYear, selectedMonth, o
   const [merchantSort, setMerchantSort] = useState<'amount' | 'count'>('amount');
   const period = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(selectedYear, selectedMonth - 1, 1));
 
-  const sortedMerchants = analytics?.topMerchants
-    ? merchantSort === 'count'
-      ? [...analytics.topMerchants].sort((a, b) => b.transactionCount - a.transactionCount || b.totalAmount - a.totalAmount)
-      : analytics.topMerchants
-    : [];
-  const maxMerchantMetric = sortedMerchants.length > 0
-    ? Math.max(1, ...sortedMerchants.map((m) => (merchantSort === 'count' ? m.transactionCount : m.totalAmount)))
-    : 1;
+  const canRankByFrequency = (analytics?.topMerchantsByFrequency?.length ?? 0) > 1;
+  const rankByFrequency = canRankByFrequency && merchantSort === 'count';
+  const rankedMerchants = (rankByFrequency ? analytics?.topMerchantsByFrequency : analytics?.topMerchants) ?? [];
+  const maxMerchantMetric = Math.max(1, ...rankedMerchants.map(merchant =>
+    rankByFrequency ? merchant.transactionCount : merchant.totalAmount));
 
   return (
     <div className="space-y-6">
@@ -163,10 +160,10 @@ export function MyMoneyView({ analytics, loading, selectedYear, selectedMonth, o
               <p className="eyebrow">Concentración</p>
               <h2 id="merchants-heading" className="font-display mt-1 text-xl font-semibold">¿Dónde gastaste más?</h2>
               <p className="mt-1 text-sm text-muted">
-                {merchantSort === 'count' ? 'Comercios ordenados por número de consumos.' : 'Comercios ordenados por gasto total.'}
+                {rankByFrequency ? 'Comercios ordenados por número de consumos.' : 'Comercios ordenados por gasto total.'}
               </p>
             </div>
-            {analytics?.topMerchants && analytics.topMerchants.length > 1 && (
+            {canRankByFrequency && (
               <div role="group" aria-label="Orden de comercios" className="inline-flex rounded-xl border border-line bg-canvas p-1">
                 {([['amount', 'Monto'], ['count', 'Frecuencia']] as const).map(([value, label]) => (
                   <button
@@ -186,12 +183,12 @@ export function MyMoneyView({ analytics, loading, selectedYear, selectedMonth, o
           </div>
           {loading && !analytics ? (
             <p className="py-10 text-sm text-muted" role="status">Calculando comercios...</p>
-          ) : !sortedMerchants.length ? (
+          ) : !rankedMerchants.length ? (
             <p className="py-10 text-sm text-muted">No hay comercios registrados en este período.</p>
           ) : (
             <ol className="divide-y divide-line">
-              {sortedMerchants.map((merchant, index) => {
-                const metricValue = merchantSort === 'count' ? merchant.transactionCount : merchant.totalAmount;
+              {rankedMerchants.map((merchant, index) => {
+                const metricValue = rankByFrequency ? merchant.transactionCount : merchant.totalAmount;
                 const barPct = metricValue > 0 ? Math.min(100, Math.max(4, (metricValue / maxMerchantMetric) * 100)) : 0;
                 return (
                   <li key={`${merchant.merchantName}-${index}`} className="py-4">

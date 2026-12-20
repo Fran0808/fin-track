@@ -204,6 +204,7 @@ export interface PeriodAnalytics {
   topChannelPercentage: number;
   channelBreakdown: ChannelBreakdown[];
   topMerchants: TopMerchant[];
+  topMerchantsByFrequency?: TopMerchant[];
 }
 
 export interface CategoryBreakdown {
