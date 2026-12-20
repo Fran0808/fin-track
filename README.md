@@ -1,6 +1,6 @@
 # FinTrack
 
-Track personal cash flow in Peru from bank emails and Android payment
+Track personal cash flow from bank emails and Android payment
 notifications. FinTrack brings expenses, income, and transfers into one
 Spanish-language web dashboard.
 
