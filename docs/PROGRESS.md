@@ -17,6 +17,20 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Analytics closes periods at the last stored microsecond
+
+- December 20, Codex, API Analytics. Current and previous period end bounds use
+  the last PostgreSQL microsecond of the final day. The API returns the same
+  inclusive bounds it queries so Movements can reuse them.
+- The PostgreSQL regression reproduced a February total of S/ 114.00 instead
+  of S/ 14.25. It places one synthetic expense at the final microsecond of
+  February 29 and another at midnight on March 1, then checks both periods,
+  the comparison, expense breakdowns and the movement drill-down.
+- Verified locally with 397 API tests and eight migration checks in disposable
+  PostgreSQL, 184 dashboard tests, dashboard lint and build, and 18 script
+  regression groups. Deployment is pending. The next project-review fix is
+  resetting unrelated movement filters when opening an expense week.
+
 ## Current checkpoint: Gmail imports movements in soles
 
 - December 20, Codex, verified locally. Completed the first project-review
@@ -34,8 +48,7 @@ See [README](../README.md), [architecture](architecture/overview.md) and
   using synthetic responses.
 - Historical entries were left untouched. A follow-up audit needs receipt
   evidence linked to the user. Deployment and live Gmail validation are
-  pending. The next project-review fix is the inclusive midnight cutoff in
-  Analytics.
+  pending.
 
 ## Project review at 86d8264
 

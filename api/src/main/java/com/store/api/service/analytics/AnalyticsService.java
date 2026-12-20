@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -63,20 +63,19 @@ public class AnalyticsService {
 
         YearMonth targetYearMonth = YearMonth.of(targetYear, targetMonth);
         LocalDateTime startOfMonth = targetYearMonth.atDay(1).atStartOfDay();
-        LocalDateTime endOfMonth = targetYearMonth.atEndOfMonth().atTime(LocalTime.MAX);
         boolean isCurrentMonth = targetYearMonth.equals(YearMonth.from(now));
         boolean isFutureMonth = targetYearMonth.isAfter(YearMonth.from(now));
         int visibleDays = isFutureMonth ? 0 : isCurrentMonth ? now.getDayOfMonth() : targetYearMonth.lengthOfMonth();
-        LocalDateTime visibleEnd = isFutureMonth
-                ? startOfMonth.minusNanos(1)
-                : isCurrentMonth ? now.atTime(LocalTime.MAX) : endOfMonth;
+        // Use the last stored microsecond so PostgreSQL cannot round the inclusive bound up to midnight.
+        LocalDateTime visibleEnd = startOfMonth.plusDays(visibleDays).minus(1, ChronoUnit.MICROS);
 
         YearMonth previousYearMonth = targetYearMonth.minusMonths(1);
         int comparisonDays = isCurrentMonth
                 ? Math.min(visibleDays, previousYearMonth.lengthOfMonth())
                 : previousYearMonth.lengthOfMonth();
         LocalDateTime previousPeriodStart = isFutureMonth ? null : previousYearMonth.atDay(1).atStartOfDay();
-        LocalDateTime previousPeriodEnd = isFutureMonth ? null : previousYearMonth.atDay(comparisonDays).atTime(LocalTime.MAX);
+        LocalDateTime previousPeriodEnd = isFutureMonth ? null
+                : previousPeriodStart.plusDays(comparisonDays).minus(1, ChronoUnit.MICROS);
         BigDecimal previousPeriodExpense = isFutureMonth ? null
                 : transactionRepository.sumAmountByFlowTypeAndDateRange(
                         FlowType.EXPENSE,

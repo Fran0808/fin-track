@@ -1,5 +1,6 @@
 package com.store.api.service.transaction;
 
+import com.jayway.jsonpath.JsonPath;
 import com.store.api.config.security.JwtAuthFilter;
 import com.store.api.config.security.UserContext;
 import com.store.api.model.dto.email.EmailMessageDto;
@@ -72,6 +73,57 @@ class DeploymentPersistenceTest {
     @Autowired JwtAuthFilter jwtAuthFilter;
     @Autowired WebApplicationContext webContext;
     @MockitoBean GmailApiClient gmail;
+
+    @Test void analyticsAndMovementDetailsAgreeAtTheEndOfALeapMonth() throws Exception {
+        User owner = user();
+        var lastMicrosecond = LocalDateTime.of(2024, 2, 29, 23, 59, 59, 999_999_000);
+        var midnight = LocalDateTime.of(2024, 3, 1, 0, 0);
+        UserContext.setCurrentUser(owner);
+        try {
+            var lastExpense = request("leap-month-end");
+            lastExpense.setTransactionDate(lastMicrosecond);
+            lastExpense.setAmount(new BigDecimal("14.25"));
+            service.processAndSave(lastExpense);
+
+            var nextExpense = request("next-month-midnight");
+            nextExpense.setTransactionDate(midnight);
+            nextExpense.setAmount(new BigDecimal("99.75"));
+            service.processAndSave(nextExpense);
+        } finally {
+            UserContext.clear();
+        }
+
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(jwtAuthFilter).build();
+        String authorization = "Bearer " + jwt.generateToken(owner);
+        var february = mvc.perform(get("/api/v1/analytics/period").header("Authorization", authorization)
+                        .param("year", "2024").param("month", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthlyExpense").value(14.25))
+                .andExpect(jsonPath("$.dailyExpenses[0].amount").value(0))
+                .andExpect(jsonPath("$.dailyExpenses[28].cumulativeAmount").value(14.25))
+                .andExpect(jsonPath("$.largestExpense.amount").value(14.25))
+                .andExpect(jsonPath("$.channelBreakdown[0].amount").value(14.25))
+                .andExpect(jsonPath("$.categoryBreakdown[0].amount").value(14.25))
+                .andExpect(jsonPath("$.topMerchants[0].totalAmount").value(14.25))
+                .andExpect(jsonPath("$.periodEnd").value("2024-02-29T23:59:59.999999"))
+                .andReturn().getResponse().getContentAsString();
+
+        var bounds = JsonPath.parse(february);
+        mvc.perform(get("/api/v1/transactions").header("Authorization", authorization)
+                        .param("startDate", bounds.read("$.periodStart", String.class))
+                        .param("endDate", bounds.read("$.periodEnd", String.class))
+                        .param("merchantName", "Example store").param("flowType", "EXPENSE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(14.25));
+
+        mvc.perform(get("/api/v1/analytics/period").header("Authorization", authorization)
+                        .param("year", "2024").param("month", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthlyExpense").value(99.75))
+                .andExpect(jsonPath("$.dailyExpenses[0].amount").value(99.75))
+                .andExpect(jsonPath("$.previousPeriodExpense").value(14.25));
+    }
 
     @Test void gmailImportsOnlySolesAndTracksSkippedReceiptsPerUser() throws Exception {
         User owner = user(), other = user();

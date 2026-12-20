@@ -168,13 +168,15 @@ transfers are excluded. An empty period returns an empty array. No schema migrat
 or Android sync change is required.
 
 Period analytics also includes `periodStart`/`periodEnd` local date-times describing
-the actual aggregation interval, including the current-month cutoff. Merchant
-drill-down uses these bounds and expense flow instead of inferring dates in the browser.
+the actual aggregation interval, including the current-month cutoff. The end
+bound is inclusive and uses the last PostgreSQL microsecond of the final day
+(`23:59:59.999999`). A movement at the next midnight belongs to the following
+day. Merchant and category drill-downs use these bounds and expense flow.
 
-`previousPeriodStart`/`previousPeriodEnd` expose the actual previous-month interval;
-current months stop at the matching day available in that month, while closed
-months compare complete months. February/short-month bounds are clamped to their
-last day and are displayed explicitly. `previousPeriodIncome` and
+`previousPeriodStart`/`previousPeriodEnd` use the same precision for the previous
+month. Current months stop at the matching day available in that month, while
+closed months compare complete months. For shorter months, the comparison ends
+on the last available day and displays that date. `previousPeriodIncome` and
 `previousPeriodExpense` expose the decimal income and expense sums for that
 interval; `expenseDifference` is decimal current expense minus previous expense.
 Future periods return null comparison fields; a previous amount of zero remains
