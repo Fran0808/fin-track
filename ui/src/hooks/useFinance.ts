@@ -257,10 +257,13 @@ export function useFinance(userId: number) {
     setFilters({ page: 0, size: 10, flowType, search: '', allHistory: false });
   };
 
+  const showExpensesInDateRange = (startDate: string, endDate: string) => {
+    setFilters({ page: 0, size: 10, flowType: 'EXPENSE', search: '', startDate, endDate, allHistory: false });
+  };
+
   const showDayTransactions = (dateIso: string) => {
     const datePart = dateIso.slice(0, 10);
-    setFilters({ page: 0, size: 10, flowType: 'EXPENSE', search: '',
-      startDate: `${datePart}T00:00:00`, endDate: `${datePart}T23:59:59.999999`, allHistory: false });
+    showExpensesInDateRange(`${datePart}T00:00:00`, `${datePart}T23:59:59.999999`);
   };
 
   return {
@@ -288,6 +291,7 @@ export function useFinance(userId: number) {
     showMerchantTransactions,
     showCategoryTransactions,
     showDayTransactions,
+    showExpensesInDateRange,
     showChannelTransactions,
     showFlowTransactions,
     triggerEmailSync,

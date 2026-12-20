@@ -151,6 +151,10 @@ page zero. The visible category-group filter can be removed; paging/CSV keep it.
 The advanced category selector is disabled while that group is active, preventing
 contradictory category selections. The API must support `categoryGroup`.
 
+Selecting a week in the `Semanal` chart opens its expenses in Movements. It uses
+the visible dates from that week, clears previous filters and starts on the first
+page. The listing, totals and CSV use the selected week's filters.
+
 The existing expense chart starts with daily bars, including zero-spend days,
 and can switch to the cumulative line without another card. The scale follows
 the chosen metric; pointer/touch and left/right keys expose both daily and

@@ -68,6 +68,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
     showMerchantTransactions,
     showCategoryTransactions,
     showDayTransactions,
+    showExpensesInDateRange,
     showChannelTransactions,
     showFlowTransactions,
     refreshAll,
@@ -227,7 +228,7 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
                 setActiveView('movimientos');
               }}
               onSelectDateRange={(startDate, endDate) => {
-                handleFilterChange({ startDate, endDate, allHistory: false });
+                showExpensesInDateRange(startDate, endDate);
                 setActiveView('movimientos');
               }}
             />

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { App } from '../src/App';
 import { TransactionsView } from '../src/components/views/TransactionsView';
+import { AuthProvider } from '../src/contexts/AuthContext';
 import { useFinance } from '../src/hooks/useFinance';
 import { api } from '../src/services/api';
 import type { EmailSyncResponse, PageResponse, PeriodAnalytics, Transaction, TransactionPageResponse } from '../src/types';
@@ -23,7 +25,55 @@ beforeEach(() => {
   vi.spyOn(api, 'getGoogleAuthStatus').mockResolvedValue({ connected: false, email: null, lastSuccessfulSyncAt: null, lastSyncFailed: false });
   vi.spyOn(api, 'getTransactions').mockResolvedValue(page);
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem('auth_token');
+  window.history.replaceState({}, '', '/');
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+it('opens only the selected week’s expenses after browsing filtered income', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 9, 10, 12));
+  window.history.replaceState({}, '', '/?vista=movimientos');
+  localStorage.setItem('auth_token', 'synthetic-token');
+  vi.spyOn(api, 'getCurrentUser').mockResolvedValue({
+    id: 1, email: 'test@example.test', fullName: 'Synthetic user', pictureUrl: null,
+    createdAt: '2026-10-01T12:00:00', lastLoginAt: '2026-10-01T12:00:00',
+  });
+  vi.spyOn(api, 'getCategories').mockResolvedValue([]);
+  vi.spyOn(api, 'getPaymentChannels').mockResolvedValue([]);
+  vi.mocked(api.getPeriodAnalytics).mockResolvedValue({
+    ...analytics, dailyExpenses: [{ day: 10, amount: 10, cumulativeAmount: 10 }],
+  });
+  vi.mocked(api.getTransactions).mockImplementation(async filters => filters?.flowType === 'INCOME'
+    ? { ...page, number: filters.page ?? 0, totalPages: 2, totalElements: 11 }
+    : { ...page, summary: { totalExpense: 10, totalIncome: 0, internalTransfersAmount: 0 },
+        content: [{ ...transaction, contactName: 'Gasto de la semana', transactionDate: '2026-10-10T12:00:00' }] });
+
+  render(<AuthProvider><App /></AuthProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Entradas' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'abono previo' } });
+  await waitFor(() => expect(api.getTransactions).toHaveBeenLastCalledWith(expect.objectContaining({
+    flowType: 'INCOME', search: 'abono previo',
+  })));
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  await waitFor(() => expect(api.getTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Análisis' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Semanal' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Semana 2 \(/ }));
+
+  expect(screen.getByRole('heading', { name: 'Movimientos' })).toBeTruthy();
+  expect(api.getTransactions).toHaveBeenLastCalledWith({
+    page: 0, size: 10, flowType: 'EXPENSE', search: '', allHistory: false,
+    startDate: '2026-10-08T00:00:00', endDate: '2026-10-10T23:59:59.999999',
+  });
+  expect(screen.getByRole('button', { name: 'Gastos', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', '');
+  await screen.findByText('Gasto de la semana');
+});
 
 it('shows only the current search total after a delayed response, failure and retry', async () => {
   const initial = { ...page, summary: { totalExpense: 10, totalIncome: 0, internalTransfersAmount: 0 } };

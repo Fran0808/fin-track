@@ -17,6 +17,20 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Weekly analysis opens the matching expense movements
+
+- December 20, Codex, dashboard. Selecting a week starts a fresh expense
+  query with that week's visible dates. Previous search, filters and sort
+  are cleared, and the list starts on its first page. Daily and weekly
+  drill-downs share the date-range filter logic.
+- The dashboard regression reproduced the inherited income filter and
+  search. It now verifies the expense-only query and date cutoff after leaving
+  a later page of filtered income. All 185 dashboard tests, lint and build
+  passed. Chrome at 1440 and 390 pixels exercised the compiled drill-down with
+  a simulated API, using the keyboard on desktop and selecting the row on mobile.
+- Verified locally. Deployment is pending. The next project-review fix is
+  preserving the selected card in the payment-channel drill-down.
+
 ## Current checkpoint: Analytics closes periods at the last stored microsecond
 
 - December 20, Codex, API Analytics. Current and previous period end bounds use
@@ -28,8 +42,7 @@ See [README](../README.md), [architecture](architecture/overview.md) and
   the comparison, expense breakdowns and the movement drill-down.
 - Verified locally with 397 API tests and eight migration checks in disposable
   PostgreSQL, 184 dashboard tests, dashboard lint and build, and 18 script
-  regression groups. Deployment is pending. The next project-review fix is
-  resetting unrelated movement filters when opening an expense week.
+  regression groups. Deployment is pending.
 
 ## Current checkpoint: Gmail imports movements in soles
 
