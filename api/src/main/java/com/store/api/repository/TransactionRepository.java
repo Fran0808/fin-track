@@ -60,7 +60,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     Optional<Transaction> findLargestExpense(@Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end, @Param("userId") Long userId);
 
-    @Query("SELECT t.channel, t.cardLast4, COALESCE(SUM(t.amount), 0), COUNT(t) FROM Transaction t WHERE t.reconciledToId IS NULL AND t.flowType = 'EXPENSE' AND t.transactionDate >= :start AND t.transactionDate <= :end AND t.user.id = :userId GROUP BY t.channel, t.cardLast4 ORDER BY SUM(t.amount) DESC")
+    @Query("""
+            SELECT UPPER(TRIM(t.channel)), NULLIF(TRIM(t.cardLast4), ''), COALESCE(SUM(t.amount), 0), COUNT(t)
+            FROM Transaction t
+            WHERE t.reconciledToId IS NULL AND t.flowType = 'EXPENSE'
+                AND t.transactionDate >= :start AND t.transactionDate <= :end AND t.user.id = :userId
+            GROUP BY UPPER(TRIM(t.channel)), NULLIF(TRIM(t.cardLast4), '')
+            ORDER BY SUM(t.amount) DESC
+            """)
     List<Object[]> findExpenseBreakdownByChannel(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,

@@ -119,6 +119,7 @@ export function TransactionsView({
             flowType={filters.flowType || ''}
             category={filters.category || ''}
             channel={filters.channel || ''}
+            cardLast4={filters.cardLast4}
             paymentChannels={[...availableChannels.values()]}
             channelError={channelError}
             onRetryChannels={() => void refreshChannels()}
@@ -137,6 +138,7 @@ export function TransactionsView({
                 flowType: '',
                 category: '',
                 channel: '',
+                cardLast4: undefined,
                 minAmount: undefined,
                 maxAmount: undefined,
                 startDate: undefined,

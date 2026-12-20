@@ -241,5 +241,5 @@ it('navigates to movements when clicking a payment channel in HomeView', () => {
   };
   render(<HomeView analytics={analytics} recentTransactions={[]} loadingSummary={false} loadingRecent={false} onNavigateToTransactions={vi.fn()} onSelectTransaction={vi.fn()} onSelectChannel={onSelectChannel} selectedYear={2026} selectedMonth={10} animateIntro={false} onIntroComplete={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Ver movimientos de Billetera de prueba' }));
-  expect(onSelectChannel).toHaveBeenCalledWith('SYNTHETIC_WALLET');
+  expect(onSelectChannel).toHaveBeenCalledWith('SYNTHETIC_WALLET', '');
 });

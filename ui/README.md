@@ -19,6 +19,11 @@ Inicio shows totals and payment channels when the period summary arrives.
 Recent movements have their own loading state. Placeholders reserve space for
 the overview cards while requests are pending.
 
+Selecting a payment group opens its expenses for the dates in the overview.
+Cards on the same channel are distinguished by their stored suffix. The listing,
+total and CSV share that selection. The payment filter chip shows the suffix and
+removing it clears the payment group. Deploy the updated API with this shortcut.
+
 The browser keeps up to six loaded periods per query for the current user in
 memory. On revisit, the dashboard displays cached data for that period and
 requests a fresh copy in the background. After a movement change or a manual

@@ -61,5 +61,6 @@ class CorsConfigTest {
         assertEquals("http://localhost:5173", response.getHeader("Access-Control-Allow-Origin"));
         assertTrue(response.getHeader("Access-Control-Expose-Headers").contains("X-Fintrack-Review-Filter"));
         assertTrue(response.getHeader("Access-Control-Expose-Headers").contains("X-Fintrack-Merchant-Filter"));
+        assertTrue(response.getHeader("Access-Control-Expose-Headers").contains("X-Fintrack-Card-Filter"));
     }
 }

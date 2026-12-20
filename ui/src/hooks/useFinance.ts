@@ -249,8 +249,9 @@ export function useFinance(userId: number) {
       startDate, endDate, allHistory: false });
   };
 
-  const showChannelTransactions = (channel: string) => {
-    setFilters({ page: 0, size: 10, flowType: 'EXPENSE', search: '', channel, allHistory: false });
+  const showChannelTransactions = (channel: string, cardLast4: string, startDate?: string, endDate?: string) => {
+    setFilters({ page: 0, size: 10, flowType: 'EXPENSE', search: '', channel, cardLast4,
+      startDate, endDate, allHistory: false });
   };
 
   const showFlowTransactions = (flowType: 'EXPENSE' | 'INCOME') => {

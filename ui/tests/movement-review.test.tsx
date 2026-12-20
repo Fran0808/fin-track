@@ -99,6 +99,22 @@ it('serializes an empty category group for listing and CSV and refuses older ser
   await expect(api.exportTransactionsCsv({ categoryGroup: '' })).rejects.toThrow('actualizarse');
 });
 
+it.each(['0011', ''])('uses card group %j in listing and CSV and requires server support', async cardLast4 => {
+  const fetch = vi.fn().mockImplementation(async () => new Response('{}', { headers: { 'X-Fintrack-Card-Filter': 'APPLIED' } }));
+  vi.stubGlobal('fetch', fetch);
+  const filters = { channel: 'TARJETA_CREDITO_BCP', cardLast4 };
+  await api.getTransactions(filters);
+  await api.exportTransactionsCsv(filters);
+  for (const [url] of fetch.mock.calls) {
+    const query = new URL(url, 'http://localhost').searchParams;
+    expect(query.get('channel')).toBe(filters.channel);
+    expect(query.get('cardLast4')).toBe(cardLast4);
+  }
+  fetch.mockImplementation(async () => new Response('{}'));
+  await expect(api.getTransactions(filters)).rejects.toThrow('actualizarse para filtrar por tarjeta');
+  await expect(api.exportTransactionsCsv(filters)).rejects.toThrow('actualizarse para filtrar por tarjeta');
+});
+
 it('opens merchant expenses in the exact analysis interval and clears conflicting old filters', async () => {
   vi.spyOn(api, 'getTransactions').mockResolvedValue({ content: [], totalElements: 0, totalPages: 0, size: 10, number: 0, first: true, last: true, empty: true });
   const { result } = renderHook(() => useFinance(1));

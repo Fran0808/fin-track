@@ -36,7 +36,7 @@ class TransactionReviewControllerTest {
                 new com.store.api.model.dto.transaction.TransactionFilterSummary(
                         new BigDecimal("123.45"), new BigDecimal("987.65"), new BigDecimal("42.10")));
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(page);
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(page);
         mvc.perform(get("/api/v1/transactions").param("page", "1").param("size", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.totalElements").value(12)).andExpect(jsonPath("$.number").value(1))
@@ -51,10 +51,10 @@ class TransactionReviewControllerTest {
         LocalDateTime start = LocalDateTime.parse("2026-09-01T00:00:00");
         LocalDateTime end = LocalDateTime.parse("2026-10-24T23:59:59");
         when(service.getTransactions(eq(start), eq(end), eq(FlowType.EXPENSE), eq("CINE"),
-                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull(), any()))
+                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull(), isNull(), any()))
                 .thenReturn(Page.empty(PageRequest.of(1, 10)));
         when(service.exportTransactionsCsv(eq(start), eq(end), eq(FlowType.EXPENSE), eq("CINE"),
-                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull()))
+                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull(), isNull()))
                 .thenReturn("ID,Fecha\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (String path : new String[]{"/api/v1/transactions", "/api/v1/transactions/export"}) {
             mvc.perform(get(path).param("startDate", start.toString()).param("endDate", end.toString())
@@ -63,46 +63,46 @@ class TransactionReviewControllerTest {
                     .andExpect(status().isOk()).andExpect(header().string("X-Fintrack-Review-Filter", reason.name()));
         }
         verify(service).getTransactions(eq(start), eq(end), eq(FlowType.EXPENSE), eq("CINE"),
-                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull(),
+                isNull(), eq("YAPE"), eq(new BigDecimal("0.00")), isNull(), eq(reason), isNull(), isNull(), isNull(),
                 argThat(page -> page.getPageNumber() == 1 && page.getSort().getOrderFor("id").isDescending()));
-        verify(service).exportTransactionsCsv(start, end, FlowType.EXPENSE, "CINE", null, "YAPE", new BigDecimal("0.00"), null, reason, null, null);
+        verify(service).exportTransactionsCsv(start, end, FlowType.EXPENSE, "CINE", null, "YAPE", new BigDecimal("0.00"), null, reason, null, null, null);
     }
 
     @Test void merchantFilterIsForwardedAndAcknowledgedForListingAndCsv() throws Exception {
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
+                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull(), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
         when(service.exportTransactionsCsv(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull())).thenReturn(new byte[0]);
+                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull(), isNull())).thenReturn(new byte[0]);
         for (String path : new String[]{"/api/v1/transactions", "/api/v1/transactions/export"}) {
             mvc.perform(get(path).param("merchantName", "Exact Shop")).andExpect(status().isOk())
                     .andExpect(header().string("X-Fintrack-Merchant-Filter", "APPLIED"));
         }
         verify(service).getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull(), any());
-        verify(service).exportTransactionsCsv(null, null, null, null, null, null, null, null, null, "Exact Shop", null);
+                isNull(), isNull(), isNull(), eq("Exact Shop"), isNull(), isNull(), any());
+        verify(service).exportTransactionsCsv(null, null, null, null, null, null, null, null, null, "Exact Shop", null, null);
     }
 
     @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {"Ocio", ""})
     void categoryGroupIsForwardedIncludingUncategorized(String group) throws Exception {
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), eq(group), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
+                isNull(), isNull(), isNull(), isNull(), eq(group), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
         when(service.exportTransactionsCsv(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), eq(group))).thenReturn(new byte[0]);
+                isNull(), isNull(), isNull(), isNull(), eq(group), isNull())).thenReturn(new byte[0]);
         for (String path : new String[]{"/api/v1/transactions", "/api/v1/transactions/export"}) {
             mvc.perform(get(path).param("categoryGroup", group)).andExpect(status().isOk())
                     .andExpect(header().string("X-Fintrack-Category-Filter", "APPLIED"));
         }
         verify(service).getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), eq(group), any());
-        verify(service).exportTransactionsCsv(null, null, null, null, null, null, null, null, null, null, group);
+                isNull(), isNull(), isNull(), isNull(), eq(group), isNull(), any());
+        verify(service).exportTransactionsCsv(null, null, null, null, null, null, null, null, null, null, group, null);
     }
 
     @Test void forwardsAllowlistedAmountSortAndRejectsUnknownSort() throws Exception {
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
         mvc.perform(get("/api/v1/transactions").param("sort", "amount,desc")).andExpect(status().isOk());
         verify(service).getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
                 argThat(page -> page.getSort().getOrderFor("amount") != null
                         && page.getSort().getOrderFor("amount").isDescending()));
 
@@ -118,15 +118,23 @@ class TransactionReviewControllerTest {
 
     @Test void omittedReviewFilterPreservesOrdinaryListing() throws Exception {
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(Page.empty(PageRequest.of(0, 10)));
         mvc.perform(get("/api/v1/transactions")).andExpect(status().isOk())
-                .andExpect(header().string("X-Fintrack-Review-Filter", "NONE"));
+                .andExpect(header().string("X-Fintrack-Review-Filter", "NONE"))
+                .andExpect(header().string("X-Fintrack-Card-Filter", "NONE"));
+    }
+
+    @Test void rejectsCardLabelsLongerThanStoredValues() throws Exception {
+        for (String path : new String[]{"/api/v1/transactions", "/api/v1/transactions/export"}) {
+            mvc.perform(get(path).param("cardLast4", "01234567890")).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(service);
     }
 
     @Test void listingAndClassificationExposeCategoryWithoutRetiredMetadata() throws Exception {
         var movement = TransactionResponse.builder().id(1L).category("Ocio").amount(new BigDecimal("12.34")).build();
         when(service.getTransactions(isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(new PageImpl<>(List.of(movement), PageRequest.of(0, 10), 1));
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any())).thenReturn(new PageImpl<>(List.of(movement), PageRequest.of(0, 10), 1));
         when(service.updateClassification(eq(1L), any())).thenReturn(movement);
         mvc.perform(get("/api/v1/transactions"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].category").value("Ocio"))

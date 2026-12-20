@@ -176,7 +176,8 @@ public class TransactionService {
             String category,
             String channel,
             BigDecimal minAmount,
-            BigDecimal maxAmount
+            BigDecimal maxAmount,
+            String cardLast4
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -196,7 +197,10 @@ public class TransactionService {
                 predicates.add(cb.equal(cb.upper(root.get("category")), category.trim().toUpperCase()));
             }
             if (channel != null && !channel.isBlank()) {
-                predicates.add(cb.equal(cb.upper(root.get("channel")), channel.trim().toUpperCase()));
+                predicates.add(cb.equal(cb.upper(cb.trim(root.get("channel"))), channel.trim().toUpperCase(java.util.Locale.ROOT)));
+            }
+            if (cardLast4 != null) {
+                predicates.add(cb.equal(cb.trim(cb.coalesce(root.get("cardLast4"), "")), cardLast4));
             }
             if (minAmount != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("amount"), minAmount));
@@ -259,8 +263,18 @@ public class TransactionService {
             LocalDateTime startDate, LocalDateTime endDate, FlowType flowType, String search,
             String category, String channel, BigDecimal minAmount, BigDecimal maxAmount,
             PendingReason pendingReason, String merchantName, String categoryGroup, Pageable pageable) {
+        return getTransactions(startDate, endDate, flowType, search, category, channel,
+                minAmount, maxAmount, pendingReason, merchantName, categoryGroup, null, pageable);
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Page<TransactionResponse> getTransactions(
+            LocalDateTime startDate, LocalDateTime endDate, FlowType flowType, String search,
+            String category, String channel, BigDecimal minAmount, BigDecimal maxAmount,
+            PendingReason pendingReason, String merchantName, String categoryGroup, String cardLast4, Pageable pageable) {
         User currentUser = UserContext.requireCurrentUser();
-        Specification<Transaction> spec = buildSpecification(currentUser, startDate, endDate, flowType, search, category, channel, minAmount, maxAmount);
+        Specification<Transaction> spec = buildSpecification(currentUser, startDate, endDate, flowType, search,
+                category, channel, minAmount, maxAmount, cardLast4);
         if (pendingReason != null) spec = spec.and(pendingSpecification(currentUser, pendingReason));
         if (merchantName != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("contactName"), merchantName));
         if (categoryGroup != null) spec = spec.and(categoryGroupSpecification(categoryGroup));
@@ -306,8 +320,18 @@ public class TransactionService {
             LocalDateTime startDate, LocalDateTime endDate, FlowType flowType, String search,
             String category, String channel, BigDecimal minAmount, BigDecimal maxAmount,
             PendingReason pendingReason, String merchantName, String categoryGroup) {
+        return exportTransactionsCsv(startDate, endDate, flowType, search, category, channel,
+                minAmount, maxAmount, pendingReason, merchantName, categoryGroup, null);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportTransactionsCsv(
+            LocalDateTime startDate, LocalDateTime endDate, FlowType flowType, String search,
+            String category, String channel, BigDecimal minAmount, BigDecimal maxAmount,
+            PendingReason pendingReason, String merchantName, String categoryGroup, String cardLast4) {
         User currentUser = UserContext.requireCurrentUser();
-        Specification<Transaction> spec = buildSpecification(currentUser, startDate, endDate, flowType, search, category, channel, minAmount, maxAmount);
+        Specification<Transaction> spec = buildSpecification(currentUser, startDate, endDate, flowType, search,
+                category, channel, minAmount, maxAmount, cardLast4);
         if (pendingReason != null) spec = spec.and(pendingSpecification(currentUser, pendingReason));
         if (merchantName != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("contactName"), merchantName));
         if (categoryGroup != null) spec = spec.and(categoryGroupSpecification(categoryGroup));

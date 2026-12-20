@@ -172,6 +172,9 @@ the actual aggregation interval, including the current-month cutoff. The end
 bound is inclusive and uses the last PostgreSQL microsecond of the final day
 (`23:59:59.999999`). A movement at the next midnight belongs to the following
 day. Merchant and category drill-downs use these bounds and expense flow.
+The payment breakdown groups expenses by normalized channel and card suffix.
+Spaces around a stored suffix are ignored. Missing and blank values form one
+group for each channel. The payment drill-down uses the same period bounds.
 
 `previousPeriodStart`/`previousPeriodEnd` use the same precision for the previous
 month. Current months stop at the matching day available in that month, while
@@ -198,6 +201,14 @@ responses expose `X-Fintrack-Merchant-Filter: APPLIED` (or `NONE` when absent) t
 CORS. The client requires acknowledgment for an active merchant filter so older
 servers cannot silently return the full history. Listing, pagination and CSV use
 the same filter. Deploy API and UI together.
+
+`GET /transactions` and `/transactions/export` accept optional `cardLast4`
+(up to ten characters). Send the suffix from the breakdown together with the
+channel for a specific card group. An empty `cardLast4=` selects movements
+with missing or blank suffixes. Omitting the parameter keeps ordinary channel
+filtering. Pagination, filter totals and CSV use the same scope. The API
+acknowledges the parameter with `X-Fintrack-Card-Filter: APPLIED` through CORS.
+The dashboard requires this acknowledgment for filtered results and exports.
 
 ## Transaction classification
 

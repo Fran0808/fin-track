@@ -81,6 +81,7 @@ export interface TransactionFilterParams {
   endDate?: string;
   category?: string;
   channel?: string;
+  cardLast4?: string;
   minAmount?: number;
   maxAmount?: number;
   pendingReason?: PendingReason | '';
@@ -102,6 +103,12 @@ function requireMerchantFilter(response: Response, merchantName?: string) {
 function requireCategoryFilter(response: Response, categoryGroup?: string) {
   if (response.ok && categoryGroup !== undefined && response.headers.get('X-Fintrack-Category-Filter') !== 'APPLIED') {
     throw new Error('El servidor necesita actualizarse para abrir los movimientos por categoría.');
+  }
+}
+
+function requireCardFilter(response: Response, cardLast4?: string) {
+  if (response.ok && cardLast4 !== undefined && response.headers.get('X-Fintrack-Card-Filter') !== 'APPLIED') {
+    throw new Error('El servidor necesita actualizarse para filtrar por tarjeta.');
   }
 }
 
@@ -236,6 +243,7 @@ export const api = {
     if (params.sort) query.set('sort', params.sort);
     if (params.merchantName !== undefined) query.set('merchantName', params.merchantName);
     if (params.categoryGroup !== undefined) query.set('categoryGroup', params.categoryGroup);
+    if (params.cardLast4 !== undefined) query.set('cardLast4', params.cardLast4);
     if (params.pendingReason) query.set('pendingReason', params.pendingReason);
 
     if (params.flowType) {
@@ -267,6 +275,7 @@ export const api = {
     requireReviewFilter(response, params.pendingReason);
     requireMerchantFilter(response, params.merchantName);
     requireCategoryFilter(response, params.categoryGroup);
+    requireCardFilter(response, params.cardLast4);
     return handleResponse<TransactionPageResponse>(response);
   },
 
@@ -274,6 +283,7 @@ export const api = {
     const query = new URLSearchParams();
     if (params.merchantName !== undefined) query.set('merchantName', params.merchantName);
     if (params.categoryGroup !== undefined) query.set('categoryGroup', params.categoryGroup);
+    if (params.cardLast4 !== undefined) query.set('cardLast4', params.cardLast4);
     if (params.pendingReason) query.set('pendingReason', params.pendingReason);
     if (params.flowType) query.set('flowType', params.flowType);
     if (params.search && params.search.trim()) query.set('search', params.search.trim());
@@ -292,6 +302,7 @@ export const api = {
     requireReviewFilter(response, params.pendingReason);
     requireMerchantFilter(response, params.merchantName);
     requireCategoryFilter(response, params.categoryGroup);
+    requireCardFilter(response, params.cardLast4);
     if (!response.ok) {
       throw new Error(`Error al exportar transacciones: ${response.statusText}`);
     }

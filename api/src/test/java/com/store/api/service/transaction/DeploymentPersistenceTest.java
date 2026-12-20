@@ -29,12 +29,16 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Initialization deliberately fails if application tables already exist.
@@ -73,6 +77,75 @@ class DeploymentPersistenceTest {
     @Autowired JwtAuthFilter jwtAuthFilter;
     @Autowired WebApplicationContext webContext;
     @MockitoBean GmailApiClient gmail;
+
+    @Test void paymentBreakdownMatchesFilteredRowsTotalsAndCsvForEachCard() throws Exception {
+        User owner = user(), other = user();
+        String channel = "TARJETA_CREDITO_BCP";
+        try {
+            UserContext.setCurrentUser(owner);
+            captureForCard("card-first", channel, "0011", "10.25", FlowType.EXPENSE);
+            captureForCard("card-first-old-format", "tarjeta_credito_bcp", " 0011 ", "5.00", FlowType.EXPENSE);
+            captureForCard("card-second", channel, "2222", "40.00", FlowType.EXPENSE);
+            captureForCard("card-missing", channel, null, "12.50", FlowType.EXPENSE);
+            captureForCard("card-blank", channel, " ", "5.00", FlowType.EXPENSE);
+            captureForCard("different-channel", "TARJETA_DEBITO_BCP", "0011", "90.00", FlowType.EXPENSE);
+            captureForCard("card-income", channel, "0011", "70.00", FlowType.INCOME);
+            captureForCard("card-transfer", channel, "0011", "80.00", FlowType.INTERNAL_TRANSFER);
+            UserContext.setCurrentUser(other);
+            captureForCard("another-users-card", channel, "0011", "900.00", FlowType.EXPENSE);
+        } finally {
+            UserContext.clear();
+        }
+
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(jwtAuthFilter).build();
+        String authorization = "Bearer " + jwt.generateToken(owner);
+        String response = mvc.perform(get("/api/v1/analytics/period").header("Authorization", authorization)
+                        .param("year", "2024").param("month", "10"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var analytics = JsonPath.parse(response);
+        List<java.util.Map<String, Object>> groups = analytics.read("$.channelBreakdown[?(@.channel == '" + channel + "')]");
+        assertEquals(3, groups.size());
+        assertEquals(40.0, ((Number) groups.get(0).get("amount")).doubleValue());
+        assertEquals(17.5, ((Number) groups.get(1).get("amount")).doubleValue());
+        assertEquals(15.25, ((Number) groups.get(2).get("amount")).doubleValue());
+        assertEquals("2222", groups.get(0).get("cardLast4"));
+        assertNull(groups.get(1).get("cardLast4"));
+        assertEquals("0011", groups.get(2).get("cardLast4"));
+
+        String start = analytics.read("$.periodStart", String.class);
+        String end = analytics.read("$.periodEnd", String.class);
+        for (var group : groups) {
+            String suffix = java.util.Objects.toString(group.get("cardLast4"), "");
+            int count = ((Number) group.get("count")).intValue();
+            double amount = ((Number) group.get("amount")).doubleValue();
+            mvc.perform(get("/api/v1/transactions").header("Authorization", authorization)
+                            .param("startDate", start).param("endDate", end).param("flowType", "EXPENSE")
+                            .param("channel", channel).param("cardLast4", suffix).param("size", "1"))
+                    .andExpect(status().isOk()).andExpect(header().string("X-Fintrack-Card-Filter", "APPLIED"))
+                    .andExpect(jsonPath("$.totalElements").value(count))
+                    .andExpect(jsonPath("$.summary.totalExpense").value(amount));
+        }
+        mvc.perform(get("/api/v1/transactions/export").header("Authorization", authorization)
+                        .param("startDate", start).param("endDate", end).param("flowType", "EXPENSE")
+                        .param("channel", channel).param("cardLast4", "0011"))
+                .andExpect(status().isOk()).andExpect(header().string("X-Fintrack-Card-Filter", "APPLIED"))
+                .andExpect(content().string(containsString("\"card-first\"")))
+                .andExpect(content().string(containsString("\"card-first-old-format\"")))
+                .andExpect(content().string(not(containsString("card-second"))))
+                .andExpect(content().string(not(containsString("card-missing"))))
+                .andExpect(content().string(not(containsString("different-channel"))))
+                .andExpect(content().string(not(containsString("another-users-card"))));
+    }
+
+    private void captureForCard(String hash, String channel, String suffix, String amount, FlowType flow) {
+        var entry = request(hash);
+        entry.setChannel(channel);
+        entry.setCardLast4(suffix);
+        entry.setAmount(new BigDecimal(amount));
+        entry.setFlowType(flow);
+        entry.setTransactionDate(LocalDateTime.of(2024, 10, 1, 12, 0));
+        service.processAndSave(entry);
+    }
 
     @Test void analyticsAndMovementDetailsAgreeAtTheEndOfALeapMonth() throws Exception {
         User owner = user();

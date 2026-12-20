@@ -17,6 +17,7 @@ interface TransactionFiltersProps {
   flowType: FlowType | '';
   category?: string;
   channel?: string;
+  cardLast4?: string;
   paymentChannels?: Pick<PaymentChannel, 'code' | 'label'>[];
   channelError?: string | null;
   onRetryChannels?: () => void;
@@ -55,6 +56,7 @@ export function TransactionFilters({
   flowType,
   category = '',
   channel = '',
+  cardLast4,
   paymentChannels = [],
   channelError,
   onRetryChannels,
@@ -247,10 +249,11 @@ export function TransactionFilters({
   }
 
   if (channel) {
+    const cardLabel = cardLast4 === '' ? ' · Sin últimos dígitos' : cardLast4 ? ` ··${cardLast4}` : '';
     activeChips.push({
       id: 'channel',
-      label: `Medio: ${channelLabels.get(selectedChannel)}`,
-      onRemove: () => onFilterChange({ channel: '' }),
+      label: `Medio: ${channelLabels.get(selectedChannel)}${cardLabel}`,
+      onRemove: () => onFilterChange({ channel: '', cardLast4: undefined }),
       ariaLabel: 'Quitar filtro de medio de pago',
     });
   }
@@ -472,7 +475,7 @@ export function TransactionFilters({
                 <CustomSelect
                   id="filter-channel"
                   value={selectedChannel}
-                  onChange={(val) => onFilterChange({ channel: val })}
+                  onChange={(val) => onFilterChange({ channel: val, cardLast4: undefined })}
                   options={channelOptions}
                   className="text-xs py-1.5"
                 />

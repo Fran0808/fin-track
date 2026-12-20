@@ -17,6 +17,25 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Payment groups open their matching expenses
+
+- December 20, Codex, dashboard and API. Selecting a group in `Medios de pago`
+  opens its expenses for the same period, using the channel and stored card
+  suffix. Missing and blank suffixes form one group per channel. Listing,
+  totals and CSV apply the same filters. Removing or changing the payment
+  filter clears the suffix.
+- The dashboard regression reproduced two cards opening the same channel
+  query. All 188 dashboard tests, lint and build passed. A Chrome check at
+  1440 and 390 pixels exercised two cards on the same channel, their visible
+  totals and their CSV requests with a simulated API.
+- The authenticated HTTP regression on disposable PostgreSQL verified that
+  the payment breakdown, paginated totals and CSV respect the selected
+  channel and suffix. It covered leading zeros, historical spacing and case,
+  missing suffixes, different flows and another user's card. All 399 API
+  tests and eight migration checks passed. The API and dashboard update are
+  verified locally and await deployment together. The next project-review fix
+  is making the merchant frequency ranking use the full period.
+
 ## Current checkpoint: Weekly analysis opens the matching expense movements
 
 - December 20, Codex, dashboard. Selecting a week starts a fresh expense
@@ -28,8 +47,7 @@ See [README](../README.md), [architecture](architecture/overview.md) and
   a later page of filtered income. All 185 dashboard tests, lint and build
   passed. Chrome at 1440 and 390 pixels exercised the compiled drill-down with
   a simulated API, using the keyboard on desktop and selecting the row on mobile.
-- Verified locally. Deployment is pending. The next project-review fix is
-  preserving the selected card in the payment-channel drill-down.
+- Verified locally. Deployment is pending.
 
 ## Current checkpoint: Analytics closes periods at the last stored microsecond
 

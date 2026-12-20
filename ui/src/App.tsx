@@ -185,8 +185,8 @@ function AuthenticatedDashboard({ user, logout }: { user: UserProfile; logout: (
               recentUnavailable={recentUnavailable}
               onNavigateToTransactions={() => setActiveView('movimientos')}
               onSelectTransaction={setSelectedTransaction}
-              onSelectChannel={(channel) => {
-                showChannelTransactions(channel);
+              onSelectChannel={(channel, cardLast4) => {
+                showChannelTransactions(channel, cardLast4, periodAnalytics?.periodStart, periodAnalytics?.periodEnd);
                 setActiveView('movimientos');
               }}
               onSelectFlow={(flow) => {

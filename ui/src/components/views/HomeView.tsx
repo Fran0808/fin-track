@@ -11,7 +11,7 @@ interface HomeViewProps {
   recentUnavailable?: boolean;
   onNavigateToTransactions: () => void;
   onSelectTransaction: (transaction: Transaction) => void;
-  onSelectChannel?: (channel: string) => void;
+  onSelectChannel?: (channel: string, cardLast4: string) => void;
   onSelectFlow?: (flow: 'EXPENSE' | 'INCOME') => void;
   onSelectCategory?: (category: string | null) => void;
   onOpenManualTransaction?: () => void;
@@ -381,16 +381,18 @@ export function HomeView({
             </p>
           ) : (
             <div className="mt-5 min-h-[15.5rem] space-y-4">
-              {analytics.channelBreakdown.slice(0, 5).map((channel, index) => {
+              {analytics.channelBreakdown.slice(0, 5).map((channel) => {
                 const isWallet = (channel.paymentChannel?.kind ?? channel.channel) === 'WALLET';
                 const Icon = isWallet ? Smartphone : CreditCard;
-                const label = channel.displayName?.replace(/\*\*/g, '··') || getChannelLabel(channel.channel, channel.paymentChannel);
+                const channelLabel = getChannelLabel(channel.channel, channel.paymentChannel);
+                const suffix = channel.cardLast4 ?? '';
+                const label = channel.displayName?.replace(/\*\*/g, '··') || (suffix ? `${channelLabel} ··${suffix}` : channelLabel);
                 return (
                   <button
-                    key={`${channel.channel}-${channel.cardLast4 || index}`}
+                    key={JSON.stringify([channel.channel, suffix])}
                     type="button"
                     disabled={!onSelectChannel}
-                    onClick={() => onSelectChannel?.(channel.channel)}
+                    onClick={() => onSelectChannel?.(channel.channel, suffix)}
                     aria-label={`Ver movimientos de ${label}`}
                     className="group block w-full rounded-xl p-2 text-left transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default"
                   >

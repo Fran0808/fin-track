@@ -75,6 +75,39 @@ it('opens only the selected week’s expenses after browsing filtered income', a
   await screen.findByText('Gasto de la semana');
 });
 
+it('opens different card groups from Home and clears the card with its payment filter', async () => {
+  localStorage.setItem('auth_token', 'synthetic-token');
+  vi.spyOn(api, 'getCurrentUser').mockResolvedValue({
+    id: 1, email: 'test@example.test', fullName: 'Synthetic user', pictureUrl: null,
+    createdAt: '2026-10-01T12:00:00', lastLoginAt: '2026-10-01T12:00:00',
+  });
+  vi.spyOn(api, 'getCategories').mockResolvedValue([]);
+  vi.spyOn(api, 'getPaymentChannels').mockResolvedValue([]);
+  const channel = 'TARJETA_CREDITO_BCP';
+  const startDate = '2026-10-01T00:00:00';
+  const endDate = '2026-10-10T23:59:59.999999';
+  vi.mocked(api.getPeriodAnalytics).mockResolvedValue({
+    ...analytics, periodStart: startDate, periodEnd: endDate,
+    channelBreakdown: [
+      { channel, cardLast4: '0011', displayName: 'Crédito BCP **0011', amount: 7, percentage: 70, count: 1 },
+      { channel, cardLast4: '2222', displayName: 'Crédito BCP **2222', amount: 3, percentage: 30, count: 1 },
+    ],
+  });
+
+  render(<AuthProvider><App /></AuthProvider>);
+  for (const suffix of ['0011', '2222']) {
+    fireEvent.click(await screen.findByRole('button', { name: `Ver movimientos de Crédito BCP ··${suffix}` }));
+    expect(api.getTransactions).toHaveBeenLastCalledWith(expect.objectContaining({
+      channel, cardLast4: suffix, flowType: 'EXPENSE', startDate, endDate, page: 0,
+    }));
+    const applied = screen.getByRole('region', { name: 'Filtros aplicados' });
+    expect(within(applied).getByText(new RegExp(`··${suffix}$`))).toBeTruthy();
+    if (suffix === '0011') fireEvent.click(screen.getByRole('button', { name: 'Inicio' }));
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro de medio de pago' }));
+  expect(vi.mocked(api.getTransactions).mock.lastCall?.[0]).toMatchObject({ channel: '', cardLast4: undefined });
+});
+
 it('shows only the current search total after a delayed response, failure and retry', async () => {
   const initial = { ...page, summary: { totalExpense: 10, totalIncome: 0, internalTransfersAmount: 0 } };
   const filtered = deferred<TransactionPageResponse>();

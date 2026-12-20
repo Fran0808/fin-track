@@ -164,7 +164,7 @@ export interface FinancialSummary {
 export interface ChannelBreakdown {
   channel: string;
   paymentChannel?: PaymentChannel;
-  cardLast4?: string;
+  cardLast4?: string | null;
   displayName?: string;
   amount: number;
   percentage: number;

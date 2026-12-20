@@ -99,6 +99,7 @@ public class TransactionController {
             @RequestParam(required = false) PendingReason pendingReason,
             @RequestParam(required = false) String merchantName,
             @RequestParam(required = false) String categoryGroup,
+            @RequestParam(required = false) @Size(max = 10) String cardLast4,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "transactionDate,desc") String sort
@@ -112,11 +113,13 @@ public class TransactionController {
         }
         Pageable pageable = PageRequest.of(page, size, resolvedSort);
         Page<TransactionResponse> result = transactionService.getTransactions(
-                startDate, endDate, flowType, search, category, channel, minAmount, maxAmount, pendingReason, merchantName, categoryGroup, pageable
+                startDate, endDate, flowType, search, category, channel, minAmount, maxAmount,
+                pendingReason, merchantName, categoryGroup, cardLast4, pageable
         );
         return ResponseEntity.ok().header("X-Fintrack-Review-Filter", pendingReason == null ? "NONE" : pendingReason.name())
                 .header("X-Fintrack-Merchant-Filter", merchantName == null ? "NONE" : "APPLIED")
-                .header("X-Fintrack-Category-Filter", categoryGroup == null ? "NONE" : "APPLIED").body(result);
+                .header("X-Fintrack-Category-Filter", categoryGroup == null ? "NONE" : "APPLIED")
+                .header("X-Fintrack-Card-Filter", cardLast4 == null ? "NONE" : "APPLIED").body(result);
     }
 
     @GetMapping("/export")
@@ -131,16 +134,19 @@ public class TransactionController {
             @RequestParam(required = false) BigDecimal maxAmount,
             @RequestParam(required = false) PendingReason pendingReason,
             @RequestParam(required = false) String merchantName,
-            @RequestParam(required = false) String categoryGroup
+            @RequestParam(required = false) String categoryGroup,
+            @RequestParam(required = false) @Size(max = 10) String cardLast4
     ) {
         byte[] csvBytes = transactionService.exportTransactionsCsv(
-                startDate, endDate, flowType, search, category, channel, minAmount, maxAmount, pendingReason, merchantName, categoryGroup
+                startDate, endDate, flowType, search, category, channel, minAmount, maxAmount,
+                pendingReason, merchantName, categoryGroup, cardLast4
         );
         String filename = "fintrack_movimientos_" + LocalDate.now() + ".csv";
         return ResponseEntity.ok()
                 .header("X-Fintrack-Review-Filter", pendingReason == null ? "NONE" : pendingReason.name())
                 .header("X-Fintrack-Merchant-Filter", merchantName == null ? "NONE" : "APPLIED")
                 .header("X-Fintrack-Category-Filter", categoryGroup == null ? "NONE" : "APPLIED")
+                .header("X-Fintrack-Card-Filter", cardLast4 == null ? "NONE" : "APPLIED")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .body(csvBytes);
