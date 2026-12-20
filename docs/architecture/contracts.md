@@ -41,6 +41,7 @@ Paths below are relative to `/api/v1`.
 | `GET /transactions/pending` | All-history pending movements; reason `ALL` (default) or `CATEGORY`, page ≥ 0 and size 1–100 (default 10), newest date then ID first | [TransactionController](../../api/src/main/java/com/store/api/controller/transaction/TransactionController.java) |
 | `GET /classification-rules`, `POST /classification-rules`, `PUT /classification-rules/{id}`, `DELETE /classification-rules/{id}` | User-owned automatic category rules | [ClassificationRuleController](../../api/src/main/java/com/store/api/controller/category/ClassificationRuleController.java) |
 | `GET /analytics/summary`, `GET /analytics/period` | All-history summary or selected-period analytics | [AnalyticsController](../../api/src/main/java/com/store/api/controller/analytics/AnalyticsController.java) |
+| `POST /mcp/token`, `GET /mcp/monthly-summary` | Issue a temporary MCP credential and read monthly totals | [McpAccessController](../../api/src/main/java/com/store/api/controller/analytics/McpAccessController.java) |
 | `GET /emails/test-connection`, `POST /emails/sync` | Connection check or actual ingestion | [EmailSyncController](../../api/src/main/java/com/store/api/controller/email/EmailSyncController.java) |
 | `GET /user/pairing-info`, `POST /user/pairing-info/regenerate`, `POST /user/pairing-info/verify` | Pairing information, rotation and verification | [DevicePairingController](../../api/src/main/java/com/store/api/controller/auth/DevicePairingController.java) |
 | `GET /auth/google/url`, `GET /auth/google/callback`, `GET /auth/google/me`, `GET /auth/google/status`, `POST /auth/google/disconnect` | OAuth and session operations | [GoogleAuthController](../../api/src/main/java/com/store/api/controller/auth/GoogleAuthController.java) |
@@ -50,6 +51,21 @@ breakdown is additive. It contains `code`, `label` and `kind`; ingestion and
 filters continue to use the existing channel string. An unrecognized code uses
 kind `OTHER` and a display label derived from the code. Cashflow continues to
 use `flowType`. Android clients send and receive their existing payload fields.
+
+## MCP monthly summary
+
+`POST /mcp/token` requires a web session bearer and returns `token` and
+`expiresIn` in seconds. The credential is valid for up to 15 minutes and
+has an audience dedicated to `GET /mcp/monthly-summary`. The web and MCP
+bearer validation rules are mutually exclusive.
+
+`GET /mcp/monthly-summary?year=2024&month=10` requires the scoped bearer.
+The server resolves the owner from the credential and uses the same date
+bounds and totals as period analytics. The response contains `periodStart`,
+`periodEnd`, `currency` (PEN), and two-decimal strings in `monthlyIncome`,
+`monthlyExpense` and `internalTransfersAmount`. Both success responses use
+`Cache-Control: no-store`. Invalid periods return 400 and future months
+return 422. See [local MCP setup](../../mcp/README.md).
 
 ## Manual registration and reconciliation
 

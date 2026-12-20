@@ -25,6 +25,7 @@ import type {
   ClassificationRuleRequest,
   RuleHistoryPreview,
   RuleHistoryApplyResponse,
+  McpAccessToken,
 } from '../types';
 
 const BASE_URL = '/api/v1';
@@ -119,6 +120,17 @@ function validManualEvidence(item: Transaction | null | undefined): item is Tran
 }
 
 export const api = {
+  async issueMcpToken(): Promise<McpAccessToken> {
+    const result = await handleResponse<McpAccessToken>(await fetchWithAuth(`${BASE_URL}/mcp/token`, {
+      method: 'POST',
+      cache: 'no-store',
+    }));
+    if (!result || typeof result.token !== 'string' || !result.token ||
+        !Number.isSafeInteger(result.expiresIn) || result.expiresIn <= 0) {
+      throw new Error('No se pudo verificar el token MCP.');
+    }
+    return result;
+  },
   async getTransactionCorrections(id: number, page = 0): Promise<TransactionCorrectionHistory> {
     const result = await handleResponse<TransactionCorrectionHistory>(await fetchWithAuth(`${BASE_URL}/transactions/${id}/corrections?page=${page}`, { cache: 'no-store' }));
     if (!result || !validManualEvidence(result.transaction) || result.transaction.id !== id || !Number.isSafeInteger(result.revision) || result.revision < 0 || typeof result.editable !== 'boolean' || !Array.isArray(result.entries) || !Number.isSafeInteger(result.totalPages)) throw new Error('No se pudo verificar el historial de correcciones.');
