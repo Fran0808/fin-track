@@ -17,6 +17,19 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Scheduled FinTrack wake-up
+
+- Codex, deployment workflow. [GitHub Actions](../.github/workflows/fintrack-warmup.yml)
+  is configured to wake the Render service at 07:55 and 15:55 America/Lima.
+  It checks for the dashboard with a 120-second limit per request and retries
+  once after a 60-second pause. The ten-minute cron-job.org schedule is
+  documented for the 08:00–14:00 and 16:00–23:00 windows.
+  See [deployment notes](development/deployment.md#scheduled-wake-up-on-render-free).
+- The live dashboard returned HTTP 200 with both expected markers. The workflow's
+  Bash step passed simulated first-attempt success, recovery on retry and
+  failure after two timeouts. Activation on the default branch and the first
+  hosted run remain pending.
+
 ## Current checkpoint: FinTrack MCP reads monthly totals from the API
 
 - December 20, Codex, branch `fintrack-mcp`. The settings view issues a

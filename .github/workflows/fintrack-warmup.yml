@@ -1,0 +1,35 @@
+name: Warm up FinTrack
+
+on:
+  schedule:
+    - cron: '55 12,20 * * *' # 07:55 and 15:55 in Lima
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  warm-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Wait for the FinTrack dashboard
+        shell: bash
+        env:
+          FINTRACK_URL: https://fintrack-api-txh9.onrender.com/
+        run: |
+          for attempt in 1 2; do
+            echo "Checking FinTrack (attempt $attempt of 2)"
+            if page=$(curl --fail --silent --show-error --max-time 120 "$FINTRACK_URL") &&
+              [[ "$page" == *'<title>FinTrack</title>'* && "$page" == *'<div id="root"></div>'* ]]; then
+              echo "FinTrack dashboard is ready."
+              exit 0
+            fi
+
+            if [[ "$attempt" == 1 ]]; then
+              echo "FinTrack is still unavailable. Retrying in 60 seconds."
+              sleep 60
+            fi
+          done
+
+          echo "::error::FinTrack dashboard was unavailable after two attempts."
+          exit 1

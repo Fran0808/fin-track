@@ -161,6 +161,22 @@ final constraint. Input and export limits are in [the API contract](../architect
 Cross-source deduplication still depends on matching hashes; this change does not
 merge different email and Android identities automatically.
 
+## Scheduled wake-up on Render Free
+
+The [FinTrack warm-up workflow](../../.github/workflows/fintrack-warmup.yml) makes
+a public GET to the dashboard at 07:55 and 15:55 America/Lima. Each request
+waits up to 120 seconds. If the first fails or returns a page without the
+FinTrack dashboard markers, the workflow waits 60 seconds and tries once more.
+It sends no credentials.
+
+Set the cron-job.org schedule in America/Lima to
+`*/10 8-13,16-22 * * *`, with requests from 08:00 through 13:50 and from
+16:00 through 22:50. It maintains activity in those two windows. The GitHub
+workflow only wakes the service before each window. Scheduled GitHub runs
+can be delayed. After merging to the default branch, use **Actions → Warm up
+FinTrack → Run workflow** to check the result independently of the two
+scheduled runs.
+
 ## Verification and rollout
 
 Use the local [persistence runner](../../scripts/checks/test-persistence.ps1) to
