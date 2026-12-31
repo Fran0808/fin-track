@@ -51,7 +51,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             boolean isSessionExchange = "POST".equals(request.getMethod())
                     && "/api/v1/auth/google/session".equals(path);
-            if (isDashboardResource(request.getMethod(), path) || publicAuthEndpoint || isSessionExchange
+            if (isDashboardResource(request.getMethod(), path) || isRemoteMcpEndpoint(path)
+                    || publicAuthEndpoint || isSessionExchange
                     || isVerifyEndpoint || CorsUtils.isPreFlightRequest(request)) {
                 filterChain.doFilter(request, response);
                 return;
@@ -115,6 +116,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } finally {
             UserContext.clear();
         }
+    }
+
+    // Spring Authorization Server and the exact /mcp servlet have their own authentication.
+    private boolean isRemoteMcpEndpoint(String path) {
+        return McpOAuthSettings.ENDPOINT.equals(path) || McpOAuthSettings.RESOURCE_METADATA.equals(path)
+                || "/.well-known/oauth-authorization-server".equals(path)
+                || McpOAuthSettings.AUTHORIZE.equals(path) || McpOAuthSettings.TOKEN.equals(path)
+                || "/oauth2/revoke".equals(path);
     }
 
     private boolean isDashboardResource(String method, String path) {

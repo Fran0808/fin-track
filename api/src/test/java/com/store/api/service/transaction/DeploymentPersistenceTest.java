@@ -22,9 +22,20 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import java.math.BigDecimal;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -35,6 +46,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -47,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "DEPLOYMENT_TEST_DATABASE_URL",
         matches = "^jdbc:postgresql://localhost:[0-9]+/fintrack_deployment_eval_[a-z0-9_]+$")
 @ActiveProfiles("prod")
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=${DEPLOYMENT_TEST_DATABASE_URL}",
         "spring.datasource.username=${TEST_DB_USER:postgres}",
         "spring.datasource.password=${TEST_DB_PASSWORD:synthetic-test-password}",
@@ -57,17 +69,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "google.oauth.frontend-error-url=https://fintrack.example.test?auth=google_error",
         "app.server.public-url=https://fintrack.example.test", "app.cors.allowed-origins=https://fintrack.example.test",
         "spring.sql.init.mode=always",
-        "spring.sql.init.schema-locations=file:../scripts/migrations/20261014_empty_database.sql",
+        "spring.sql.init.schema-locations=file:../scripts/migrations/20261014_empty_database.sql,file:../scripts/migrations/20261228_mcp_oauth.sql",
         "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
+        "server.servlet.session.cookie.secure=false",
+        "app.mcp.remote.enabled=true", "app.mcp.remote.client-id=test-chatgpt",
+        "app.mcp.remote.redirect-uri=https://chatgpt.com/connector/oauth/test-fixture",
         "mail.sync.enabled=false", "jwt.secret=deployment-tests-only-signing-key-at-least-32-bytes"
 })
 class DeploymentPersistenceTest {
+    private static final String OAUTH_CLIENT_SECRET = "synthetic-connector-secret";
+    private static final String MCP_RESOURCE = "https://fintrack.example.test/mcp";
+    private static final String MCP_CALLBACK = "https://chatgpt.com/connector/oauth/test-fixture";
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void configureOAuthSecret(org.springframework.test.context.DynamicPropertyRegistry properties) {
+        properties.add("app.mcp.remote.client-secret-hash", () -> "{bcrypt}"
+                + new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode(OAUTH_CLIENT_SECRET));
+    }
+
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
     @Autowired TransactionService service;
     @Autowired UserRepository users;
     @Autowired TransactionRepository transactions;
     @Autowired RawNotificationRepository rawLogs;
     @Autowired com.store.api.repository.GoogleOAuthTokenRepository googleTokens;
-    @Autowired com.store.api.service.auth.GoogleOAuthService google;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.store.api.service.auth.GoogleOAuthService google;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired ManualTransactionService manual;
     @Autowired TransactionCorrectionService correction;
@@ -76,6 +103,7 @@ class DeploymentPersistenceTest {
     @Autowired com.store.api.repository.ClassificationRuleRepository rules;
     @Autowired com.store.api.service.category.RuleHistoryService ruleHistory;
     @Autowired JwtService jwt;
+    @Autowired org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService mcpAuthorizations;
     @Autowired JwtAuthFilter jwtAuthFilter;
     @Autowired WebApplicationContext webContext;
     @MockitoBean GmailApiClient gmail;
@@ -263,6 +291,164 @@ class DeploymentPersistenceTest {
         mvc.perform(post("/api/v1/mcp/token").header("Authorization", mcp)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/transactions").header("Authorization", mcp)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/transactions/manual").header("Authorization", mcp)).andExpect(status().isUnauthorized());
+    }
+
+    @Test void remoteMcpUsesPkceConsentAndTheAuthenticatedOwnersExactTotals() throws Exception {
+        User owner = user(), other = user();
+        try {
+            UserContext.setCurrentUser(owner);
+            captureForCard("remote-income", "TARJETA_CREDITO_BCP", "0011", "250.41", FlowType.INCOME);
+            captureForCard("remote-expense", "TARJETA_CREDITO_BCP", "0011", "32.18", FlowType.EXPENSE);
+            captureForCard("remote-transfer", "TARJETA_CREDITO_BCP", "0011", "120.00", FlowType.INTERNAL_TRANSFER);
+            UserContext.setCurrentUser(other);
+            captureForCard("remote-other", "TARJETA_CREDITO_BCP", "0011", "800.00", FlowType.EXPENSE);
+        } finally {
+            UserContext.clear();
+        }
+        doReturn(GoogleOAuthToken.builder().user(owner).build()).when(google).exchangeCodeForTokens("synthetic-google");
+
+        var browser = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+        var anonymous = send(browser, requestAt("/mcp").GET());
+        assertEquals(401, anonymous.statusCode());
+        assertTrue(anonymous.headers().firstValue("WWW-Authenticate").orElseThrow()
+                .contains("https://fintrack.example.test/.well-known/oauth-protected-resource/mcp"));
+        var metadata = send(browser, requestAt("/.well-known/oauth-authorization-server").GET());
+        assertEquals(200, metadata.statusCode());
+        assertTrue(JsonPath.parse(metadata.body()).read("$.code_challenge_methods_supported", List.class).contains("S256"));
+        var resource = send(browser, requestAt("/.well-known/oauth-protected-resource/mcp").GET());
+        assertEquals(MCP_RESOURCE, JsonPath.parse(resource.body()).read("$.resource", String.class));
+
+        String verifier = "synthetic-verifier-12345678901234567890123456789012345";
+        String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        String parameters = form(Map.of("response_type", "code", "client_id", "test-chatgpt",
+                "redirect_uri", MCP_CALLBACK, "scope", "fintrack.monthly.read offline_access",
+                "state", "client-test-state", "code_challenge_method", "S256", "code_challenge", challenge));
+        assertEquals(400, send(browser, requestAt("/oauth2/authorize?" + parameters + "&resource=invalid").GET()).statusCode());
+
+        var redirectToGoogle = send(browser, requestAt("/oauth2/authorize?" + parameters
+                + "&resource=" + URLEncoder.encode(MCP_RESOURCE, StandardCharsets.UTF_8)).GET());
+        assertEquals(302, redirectToGoogle.statusCode());
+        String googleState = queryParameter(location(redirectToGoogle), "state");
+        var resume = send(browser, requestAt("/api/v1/auth/google/callback?code=synthetic-google&state=" + googleState).GET());
+        assertEquals(302, resume.statusCode());
+        assertTrue(location(resume).startsWith("/oauth2/authorize?"));
+        var consent = send(browser, requestAt(location(resume)).GET());
+        assertEquals(200, consent.statusCode());
+        var page = org.jsoup.Jsoup.parse(consent.body());
+        var consentState = page.selectFirst("input[name=state]");
+        assertNotNull(consentState);
+        var approval = new java.util.LinkedHashMap<>(Map.of("client_id", "test-chatgpt", "state", consentState.val()));
+        var csrf = page.selectFirst("input[name=_csrf]");
+        if (csrf != null) approval.put("_csrf", csrf.val());
+        var approved = send(browser, formPost("/oauth2/authorize", form(approval)
+                + "&scope=fintrack.monthly.read&scope=offline_access"));
+        assertEquals(302, approved.statusCode());
+        assertEquals("client-test-state", queryParameter(location(approved), "state"));
+        String code = queryParameter(location(approved), "code");
+        String clientAuth = "Basic " + Base64.getEncoder().encodeToString(
+                ("test-chatgpt:" + OAUTH_CLIENT_SECRET).getBytes(StandardCharsets.US_ASCII));
+        var grant = Map.of("grant_type", "authorization_code", "code", code, "redirect_uri", MCP_CALLBACK,
+                "code_verifier", verifier, "resource", MCP_RESOURCE);
+        HttpResponse<String> issued = send(browser, formPost("/oauth2/token", form(grant)).header("Authorization", clientAuth));
+        assertEquals(200, issued.statusCode());
+        String accessToken = JsonPath.parse(issued.body()).read("$.access_token", String.class);
+        assertTrue(accessToken.matches("[A-Za-z0-9_-]{32,200}"), "Unexpected access token encoding or length");
+        var auth = mcpAuthorizations.findByToken(accessToken,
+                org.springframework.security.oauth2.server.authorization.OAuth2TokenType.ACCESS_TOKEN);
+        assertNotNull(auth);
+        assertTrue(auth.getAccessToken().isActive());
+        assertEquals(owner.getId().toString(), auth.getPrincipalName());
+        assertTrue(auth.getAccessToken().getToken().getScopes().contains("fintrack.monthly.read"));
+        assertEquals("https://fintrack.example.test", auth.getAccessToken().getClaims().get("iss").toString());
+        assertEquals(List.of(MCP_RESOURCE), auth.getAccessToken().getClaims().get("aud"));
+        String bearer = "Bearer " + accessToken;
+
+        assertEquals(401, send(browser, requestAt("/api/v1/transactions").header("Authorization", bearer).GET()).statusCode());
+        assertEquals(401, send(browser, requestAt("/mcp").header("Authorization", "Bearer " + jwt.generateMcpSummaryToken(owner)).GET()).statusCode());
+        var mcpClient = HttpClient.newHttpClient();
+        var initialized = send(mcpClient, mcpCall(bearer, """
+                {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25",
+                "capabilities":{},"clientInfo":{"name":"synthetic-client","version":"1.0"}}}
+                """));
+        assertEquals(200, initialized.statusCode());
+        assertEquals("fintrack", JsonPath.parse(initialized.body()).read("$.result.serverInfo.name", String.class));
+        var tools = send(mcpClient, mcpCall(bearer, """
+                {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
+                """));
+        assertEquals(200, tools.statusCode());
+        assertEquals(List.of("resumen_mensual"), JsonPath.parse(tools.body()).read("$.result.tools[*].name", List.class));
+        var summary = send(mcpClient, mcpCall(bearer, """
+                {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"resumen_mensual",
+                "arguments":{"anio":2024,"mes":10}}}
+                """));
+        assertEquals(200, summary.statusCode());
+        var result = JsonPath.parse(summary.body());
+        assertEquals("250.41", result.read("$.result.structuredContent.ingresos", String.class));
+        assertEquals("32.18", result.read("$.result.structuredContent.gastos", String.class));
+        assertEquals("120.00", result.read("$.result.structuredContent.transferenciasPropias", String.class));
+        assertEquals("218.23", result.read("$.result.structuredContent.flujoNeto", String.class));
+        var dashboard = send(browser, requestAt("/api/v1/analytics/period?year=2024&month=10")
+                .header("Authorization", "Bearer " + jwt.generateToken(owner)).GET());
+        assertEquals(200, dashboard.statusCode());
+        var panel = JsonPath.parse(dashboard.body());
+        assertEquals(panel.read("$.periodStart", String.class), result.read("$.result.structuredContent.desde", String.class));
+        assertEquals(panel.read("$.periodEnd", String.class), result.read("$.result.structuredContent.hasta", String.class));
+
+        String refreshToken = JsonPath.parse(issued.body()).read("$.refresh_token", String.class);
+        var refreshed = send(browser, formPost("/oauth2/token", form(Map.of("grant_type", "refresh_token",
+                "resource", MCP_RESOURCE, "refresh_token", refreshToken))).header("Authorization", clientAuth));
+        assertEquals(200, refreshed.statusCode());
+        var refreshedTokens = JsonPath.parse(refreshed.body());
+        assertNotEquals(refreshToken, refreshedTokens.read("$.refresh_token", String.class));
+        String current = refreshedTokens.read("$.access_token", String.class);
+        assertEquals(401, send(browser, requestAt("/mcp").header("Authorization", bearer).GET()).statusCode());
+        assertEquals(200, send(browser, formPost("/oauth2/revoke", form(Map.of("token", current)))
+                .header("Authorization", clientAuth)).statusCode());
+        assertEquals(401, send(browser, requestAt("/mcp").header("Authorization", "Bearer " + current).GET()).statusCode());
+        // Spring can invalidate the grant on code replay, so exercise it after the valid grant lifecycle.
+        assertEquals(400, send(browser, formPost("/oauth2/token", form(grant)).header("Authorization", clientAuth)).statusCode());
+    }
+
+    private HttpRequest.Builder mcpCall(String bearer, String json) {
+        return requestAt("/mcp").header("Authorization", bearer)
+                .header("Accept", "application/json, text/event-stream")
+                .header("Content-Type", "application/json")
+                .header("MCP-Protocol-Version", "2025-11-25")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+    }
+
+    private HttpRequest.Builder requestAt(String path) {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .timeout(java.time.Duration.ofSeconds(15));
+    }
+
+    private HttpRequest.Builder formPost(String path, String body) {
+        return requestAt(path).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+    }
+
+    private static HttpResponse<String> send(HttpClient browser, HttpRequest.Builder request) throws Exception {
+        return browser.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String form(Map<String, String> values) {
+        return values.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8))
+                .collect(java.util.stream.Collectors.joining("&"));
+    }
+
+    private static String location(HttpResponse<String> response) {
+        return response.headers().firstValue("Location").orElseThrow();
+    }
+
+    private static String queryParameter(String location, String name) {
+        String query = URI.create(location).getRawQuery();
+        assertNotNull(query);
+        return java.util.Arrays.stream(query.split("&"))
+                .filter(parameter -> parameter.startsWith(name + "="))
+                .map(parameter -> URLDecoder.decode(parameter.substring(name.length() + 1), StandardCharsets.UTF_8))
+                .findFirst().orElseThrow();
     }
 
     @Test void analyticsAndMovementDetailsAgreeAtTheEndOfALeapMonth() throws Exception {

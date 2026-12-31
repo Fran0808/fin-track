@@ -67,6 +67,15 @@ bounds and totals as period analytics. The response contains `periodStart`,
 `Cache-Control: no-store`. Invalid periods return 400 and future months
 return 422. See [local MCP setup](../../mcp/README.md).
 
+When enabled, `POST /mcp` serves Streamable HTTP with one read-only tool,
+`resumen_mensual`. OAuth discovery is available at
+`/.well-known/oauth-protected-resource/mcp` and
+`/.well-known/oauth-authorization-server`. The OAuth access token must be
+active, issued for `/mcp` and carry `fintrack.monthly.read`. Its owner is
+resolved server-side and the tool returns the same monthly totals as the
+dashboard, with net flow calculated in decimal arithmetic. See the
+[remote MCP rollout](../development/deployment.md#remote-mcp-for-chatgpt).
+
 ## Manual registration and reconciliation
 
 Web-only `POST /transactions/manual` accepts a UUID `requestId`, decimal `amount`,

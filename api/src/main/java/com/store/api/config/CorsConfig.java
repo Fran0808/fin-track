@@ -1,5 +1,6 @@
 package com.store.api.config;
 
+import com.store.api.config.security.McpOAuthSettings;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,9 @@ public class CorsConfig {
     @Value("${app.cors.allowed-origins:http://localhost:5173}")
     private String allowedOrigins = "http://localhost:5173";
 
+    @Value("${app.mcp.remote.enabled:false}")
+    private boolean remoteMcpEnabled;
+
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilterRegistration() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -33,6 +37,16 @@ public class CorsConfig {
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        if (remoteMcpEnabled) {
+            var mcp = new CorsConfiguration();
+            mcp.setAllowedOrigins(List.of("https://chatgpt.com"));
+            mcp.setAllowedMethods(List.of("GET", "POST", "OPTIONS", "DELETE"));
+            mcp.setAllowedHeaders(List.of("Accept", "Authorization", "Content-Type", "MCP-Protocol-Version"));
+            mcp.setExposedHeaders(List.of("WWW-Authenticate", "MCP-Protocol-Version"));
+            mcp.setAllowCredentials(false);
+            source.registerCorsConfiguration(McpOAuthSettings.ENDPOINT, mcp);
+            source.registerCorsConfiguration(McpOAuthSettings.RESOURCE_METADATA, mcp);
+        }
         source.registerCorsConfiguration("/**", configuration);
         FilterRegistrationBean<CorsFilter> registration = new FilterRegistrationBean<>(new CorsFilter(source));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);

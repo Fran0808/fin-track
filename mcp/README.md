@@ -3,6 +3,21 @@
 Local stdio server for querying FinTrack monthly cashflow. It runs in demo
 mode when both API variables are absent.
 
+## Connect ChatGPT web
+
+The Spring API can also serve the read-only `resumen_mensual` tool at
+`https://<fintrack-origin>/mcp` over Streamable HTTP. It uses the same cashflow
+calculation and is disabled until OAuth is configured. See the
+[remote MCP rollout](../docs/development/deployment.md#remote-mcp-for-chatgpt).
+
+In an eligible ChatGPT web workspace with permission to add a custom MCP server,
+open **Plugins → + → Add custom MCP server**, enter the HTTPS MCP URL and select
+OAuth with the configured client ID and client secret. Use the exact callback
+shown for that connection. After signing in to FinTrack and approving monthly
+read access, check that `resumen_mensual` is discovered. Start a chat, select
+**@FinTrack** and ask for the same year and month selected in the panel.
+See [ChatGPT connection guidance](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+
 ## Run the protocol test
 
 From the repository root with Node.js 24:

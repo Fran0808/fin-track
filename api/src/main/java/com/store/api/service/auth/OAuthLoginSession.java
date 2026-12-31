@@ -15,23 +15,32 @@ public class OAuthLoginSession {
     private final SecureRandom random = new SecureRandom();
     private java.time.Clock clock = java.time.Clock.systemUTC();
     private record Pending(String code, String token, Instant expiresAt) implements java.io.Serializable {}
+    public record LoginAttempt(String resumePath) {}
 
     public String begin(HttpSession session) {
+        return begin(session, null);
+    }
+
+    public String begin(HttpSession session, String resumePath) {
         synchronized (session) {
             session.setMaxInactiveInterval(600);
             session.removeAttribute(HANDOFF);
             String state = randomCode();
-            session.setAttribute(STATE, new Pending(state, null, Instant.now(clock).plusSeconds(600)));
+            session.setAttribute(STATE, new Pending(state, resumePath, Instant.now(clock).plusSeconds(600)));
             return state;
         }
     }
 
     public boolean consumeState(HttpSession session, String state) {
-        if (session == null || state == null) return false;
+        return consumeLogin(session, state) != null;
+    }
+
+    public LoginAttempt consumeLogin(HttpSession session, String state) {
+        if (session == null || state == null) return null;
         synchronized (session) {
-            if (!(session.getAttribute(STATE) instanceof Pending pending) || !matches(pending, state)) return false;
+            if (!(session.getAttribute(STATE) instanceof Pending pending) || !matches(pending, state)) return null;
             session.removeAttribute(STATE);
-            return true;
+            return new LoginAttempt(pending.token());
         }
     }
 

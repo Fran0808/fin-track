@@ -161,6 +161,43 @@ final constraint. Input and export limits are in [the API contract](../architect
 Cross-source deduplication still depends on matching hashes; this change does not
 merge different email and Android identities automatically.
 
+## Remote MCP for ChatGPT
+
+The optional Streamable HTTP endpoint uses the current FinTrack HTTPS origin
+and OAuth authorization code with S256 PKCE. Spring Security handles OAuth.
+FinTrack uses its existing verified Google login and asks for consent for
+`fintrack.monthly.read`. The existing local token issuer uses a separate
+credential and authentication path.
+
+1. Apply [the OAuth storage migration](../../scripts/migrations/20261228_mcp_oauth.sql)
+   to the confirmed database, using the usual production schema procedure.
+   The two tables store OAuth authorizations and consent through restarts.
+   The migration enables row-level security and removes the Supabase Data API
+   roles' access to both tables. It grants access to the dedicated
+   `fintrack_app` database role when present. For another backend role
+   without ownership or BYPASSRLS, grant only SELECT, INSERT, UPDATE and
+   DELETE on those tables and add policies restricted to that role.
+2. In private Render settings, set `MCP_REMOTE_ENABLED=true`, a dedicated
+   `MCP_OAUTH_CLIENT_ID`, the matching bcrypt hash as
+   `MCP_OAUTH_CLIENT_SECRET_HASH` (including the Spring `{bcrypt}` prefix),
+   and `MCP_OAUTH_REDIRECT_URI` to the exact callback shown by the ChatGPT
+   connector. Use a dedicated random connector secret and enter its plaintext
+   only in ChatGPT's secure OAuth configuration. Keep all resolved credentials
+   out of Git, chat and logs. The issuer is `APP_SERVER_PUBLIC_URL` as an
+   HTTPS origin without a trailing slash.
+   With Docker, `docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 fintrack-chatgpt`
+   prompts privately for the secret. Prefix the hash after the colon with
+   `{bcrypt}` before saving it in Render.
+3. Deploy the same service and check the protected resource metadata at
+   `/.well-known/oauth-protected-resource/mcp`. An anonymous request to
+   `/mcp` must return 401 with the metadata location. Follow the
+   [ChatGPT setup instructions](../../mcp/README.md#connect-chatgpt-web)
+   and compare the four totals with the panel for the same month.
+
+Access tokens last 15 minutes and are valid for `/mcp` only. OAuth renewal
+rotates refresh tokens. ChatGPT can revoke the grant through the OAuth
+revocation endpoint when using the configured client credentials.
+
 ## Scheduled wake-up on Render Free
 
 The [FinTrack warm-up workflow](../../.github/workflows/fintrack-warmup.yml) makes

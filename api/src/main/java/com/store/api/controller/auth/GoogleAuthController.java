@@ -1,6 +1,7 @@
 package com.store.api.controller.auth;
 
 import com.store.api.config.security.UserContext;
+import com.store.api.config.security.McpBrowserSession;
 import com.store.api.model.dto.auth.GoogleAuthStatusResponse;
 import com.store.api.model.dto.auth.GoogleAuthUrlResponse;
 import com.store.api.model.dto.auth.UserResponse;
@@ -41,7 +42,9 @@ public class GoogleAuthController {
 
     @GetMapping("/url")
     public ResponseEntity<GoogleAuthUrlResponse> getAuthorizationUrl(HttpServletRequest request) {
-        String state = loginSession.begin(request.getSession(true));
+        var session = request.getSession(true);
+        session.removeAttribute(McpBrowserSession.CONTEXT_KEY);
+        String state = loginSession.begin(session);
         String url = googleOAuthService.buildAuthorizationUrl(state);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(new GoogleAuthUrlResponse(url));
     }
@@ -53,7 +56,8 @@ public class GoogleAuthController {
             @RequestParam(required = false) String state,
             HttpServletRequest request
     ) {
-        if (!loginSession.consumeState(request.getSession(false), state) || error != null || code == null || code.isBlank()) {
+        var attempt = loginSession.consumeLogin(request.getSession(false), state);
+        if (attempt == null || error != null || code == null || code.isBlank()) {
             log.warn("Google OAuth callback rejected");
             HttpHeaders headers = new HttpHeaders();
             headers.setLocation(URI.create(frontendErrorUrl));
@@ -62,14 +66,18 @@ public class GoogleAuthController {
 
         try {
             GoogleOAuthToken token = googleOAuthService.exchangeCodeForTokens(code);
-            String jwt = jwtService.generateToken(token.getUser());
             request.changeSessionId();
-            String handoff = loginSession.issueHandoff(request.getSession(false), jwt);
-            String targetUrl = frontendSuccessUrl + "#login_code=" + handoff;
             HttpHeaders headers = new HttpHeaders();
             headers.setCacheControl("no-store");
             headers.set("Referrer-Policy", "no-referrer");
-            headers.setLocation(URI.create(targetUrl));
+            if (attempt.resumePath() != null) {
+                McpBrowserSession.signIn(request.getSession(false), token.getUser().getId());
+                headers.setLocation(URI.create(attempt.resumePath()));
+            } else {
+                String jwt = jwtService.generateToken(token.getUser());
+                String handoff = loginSession.issueHandoff(request.getSession(false), jwt);
+                headers.setLocation(URI.create(frontendSuccessUrl + "#login_code=" + handoff));
+            }
             return new ResponseEntity<>(headers, HttpStatus.FOUND);
         } catch (Exception ex) {
             log.warn("Google OAuth callback could not be completed");

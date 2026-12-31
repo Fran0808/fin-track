@@ -17,6 +17,24 @@ See [README](../README.md), [architecture](architecture/overview.md) and
 | Backend/dashboard | Ingestion provenance and all three persistence suites passed against isolated PostgreSQL. The local runner and initializer reproduce setup/checks. See [validation evidence](development/persistence-progress.md). | Hosted CI has not run for the current uncommitted changes. No production migration, live OAuth or end-to-end synchronization was performed. |
 | Agent knowledge | Shared root/module instructions and this progress index are intended to travel with the repository. | Local skills remain ignored pending selective review. Agent restart evaluations are not automated. |
 
+## Current checkpoint: Remote FinTrack MCP with OAuth
+
+- Codex, Spring API. The [remote MCP rollout](development/deployment.md#remote-mcp-for-chatgpt)
+  adds optional Streamable HTTP on `/mcp`, OAuth discovery, Google sign-in
+  with consent and a single monthly read scope. Its opaque tokens use
+  PostgreSQL authorization storage. The local stdio path remains available.
+- All 402 API tests passed on disposable PostgreSQL, including the real HTTP
+  flow with simulated Google sign-in, PKCE, consent, refresh and revocation.
+  The test checked dashboard parity and isolation between synthetic users.
+  All six stdio regression tests passed. The dashboard built and its 190
+  tests passed with a 15-second limit on the retry after an initial timeout.
+- The OAuth storage migration was applied to the FinTrack Supabase project.
+  Both tables and their indexes were verified. RLS restricts access to the
+  backend role, and the Supabase Data API roles have no privileges on either
+  table. Both tables were empty after migration.
+- Publishing the code, configuring the exact OAuth callback in Render and
+  comparing November 2026 from ChatGPT web are pending.
+
 ## Current checkpoint: Scheduled FinTrack wake-up
 
 - Codex, deployment workflow. [GitHub Actions](../.github/workflows/fintrack-warmup.yml)
@@ -43,9 +61,8 @@ See [README](../README.md), [architecture](architecture/overview.md) and
   API, exact decimal arithmetic, rejected credentials and redirect handling.
   The dashboard passed 190 tests, lint and build. A Chrome smoke test issued
   a synthetic token and checked the panel at widths of 390 and 1440 pixels.
-- Deployment and a comparison using an authorized real account remain pending.
-  The next acceptance check is to query the same month through the updated panel
-  and the MCP client using a temporary token.
+- The local MCP was tested against the deployed API using an authorized account
+  for November 2026. The period, currency and all four totals matched the panel.
 
 ## Current checkpoint: Merchant frequency ranks the full expense period
 
